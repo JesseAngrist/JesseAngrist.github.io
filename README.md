@@ -21,4 +21,6 @@ To run it locally: `python3 -m http.server`, then open http://localhost:8000.
 
 **Beam.** It follows the cursor. The block that starts "Light thrown from the source" in `js/light.js` sets how wide it opens and how it dims with distance.
 
-**Zonsondergang.** The site uses `sonzondergang-cool.jpg`, made from the original beside it. To make it stronger or weaker: `python3 tools/cool_sonzondergang.py paintings/sonzondergang.jpg paintings/sonzondergang-cool.jpg 0.75`.
+**Links.** The X, LinkedIn and Substack icons are in the `<footer>` of each HTML file. Their marks come from [Simple Icons](https://simpleicons.org) (CC0).
+
+**Zonsondergang.** The writing page uses `sonzondergang-cool.jpg`, made from the original beside it. The whole-canvas view shows the original. To make it stronger or weaker: `python3 tools/cool_sonzondergang.py paintings/sonzondergang.jpg paintings/sonzondergang-cool.jpg 0.75`.

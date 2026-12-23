@@ -8,10 +8,11 @@
   // at:   where on screen the source should sit, if the crop leaves room
   // glow: colour of the light
   // dark: true when the text is dark, so the painting is lifted behind it
-  // foot: the same, for the button at the bottom
+  // foot: the same, for the icons at the bottom
+  // whole: a different file to show when the whole canvas is on view
   const PAINTINGS = {
     ulysses:            { file: "ulysses.jpg",            sun: [.785, .741], at: [.74, .74], glow: [1, .87, .54],  dark: true,  foot: false },
-    sonzondergang:      { file: "sonzondergang-cool.jpg", sun: [.4775, .575], at: [.5, .5],  glow: [1, .84, .46],  dark: true,  foot: true },
+    sonzondergang:      { file: "sonzondergang-cool.jpg", whole: "sonzondergang.jpg", sun: [.4775, .575], at: [.5, .5],  glow: [1, .84, .46],  dark: true,  foot: true },
     blastfurnace:       { file: "blastfurnace.jpg",       sun: [.497, .216], at: [.5, .33],  glow: [1, .74, .36],  dark: false, foot: false },
   };
   const TRAVEL = 2000, DAWN = 1900, FADE = 900, LOOK = 1100;   // milliseconds
@@ -23,7 +24,7 @@
   html.classList.add("js");
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const nav = document.querySelector("nav");
-  const button = document.getElementById("look");
+  const links = document.getElementById("links"), close = document.getElementById("close");
   let main = document.querySelector("main");
   main.classList.add("away");
 
@@ -35,7 +36,7 @@
   const FRAG = `#version 300 es
   precision highp float;
   out vec4 color;
-  uniform sampler2D texA, texB, mask;
+  uniform sampler2D texA, texB, wholeA, wholeB, mask;
   uniform vec2 res, lightA, lightB, sunA, sunB, perPxA, perPxB, aim;
   uniform float lodA, lodB, blurA, blurB, front, flare, plain;
   uniform vec3 glow;
@@ -52,7 +53,7 @@
   // The painting seen from its light source, streaked along the line back to it.
   // Past its edge the painting continues in mirror image, or, when the whole
   // canvas is on show, gives way to a dark wall that catches a little colour.
-  vec3 paint(sampler2D t, vec2 d, vec2 sun, vec2 perPx, float lod, float streak, float jit){
+  vec3 paint(sampler2D t, sampler2D whole, vec2 d, vec2 sun, vec2 perPx, float lod, float streak, float jit){
     vec2 at = sun + d*perPx;
     vec3 c;
     if (streak < .002) c = textureLod(t, mirror(at), lod).rgb;
@@ -60,11 +61,13 @@
       vec3 sum = vec3(0.); float total = 0.;
       for (int i = 0; i < 22; i++) {
         float k = (float(i) + jit) / 22., w = 1. - .6*k;
-        sum += w*textureLod(t, mirror(sun + d*(1. - streak*k)*perPx), lod).rgb; total += w;
+        vec2 q = mirror(sun + d*(1. - streak*k)*perPx);
+        sum += w*(look < .5 ? textureLod(t, q, lod).rgb : textureLod(whole, q, lod).rgb); total += w;
       }
       c = sum/total;
     }
     if (look < .001) return c;
+    if (streak < .002) c = mix(c, textureLod(whole, mirror(at), lod).rgb, look);
     vec2 past = max(abs(at - .5) - .5, 0.)/perPx;
     vec3 wall = vec3(.055, .042, .034) + .1*textureLod(t, clamp(at, 0., 1.), 6.5).rgb*exp(-length(past)*look/(.12*res.y));
     return mix(c, wall, look*smoothstep(0., 1.5, length(past)));
@@ -75,7 +78,7 @@
     float jit = hash(p*.731);
 
     // How strongly this pixel sits behind text: red for the page, green for the
-    // navigation, blue for the button, all drawn line by line from where the words really are.
+    // navigation, blue for the icons, all drawn line by line from where they really are.
     vec3 m = texture(mask, p/res).rgb;
     float behind = max(smoothstep(0., .55, m.r)*veil, smoothstep(0., .55, max(m.g, m.b)))*(1. - look);
     float raise = m.b > .001 ? footLift : lift;
@@ -91,8 +94,8 @@
     open = mix(open, front, plain);
 
     vec3 c = vec3(0.);
-    if (open < .999) c = paint(texA, dA, sunA, perPxA, lodA, blurA, jit);
-    if (open > .001) c = mix(c, paint(texB, dB, sunB, perPxB, lodB, blurB, jit), open);
+    if (open < .999) c = paint(texA, wholeA, dA, sunA, perPxA, lodA, blurA, jit);
+    if (open > .001) c = mix(c, paint(texB, wholeB, dB, sunB, perPxB, lodB, blurB, jit), open);
 
     float burst = flare*(exp(-r*5.)*.85 + exp(-r*1.7)*smoothstep(.35, .75, ray)*.75);
 
@@ -103,13 +106,13 @@
     float unit = min(res.x, res.y) + .25*abs(res.x - res.y);
     vec2 to = aim - lightB; float len = max(length(to), 1.); to /= len;
     float along = dot(dB, to), off = abs(dB.x*to.y - dB.y*to.x);
-    float pool = unit*.075 + len*.19;
-    float wide = mix(unit*.055, pool*.85, clamp(along/len, 0., 1.));
+    float pool = unit*.05 + len*.115;
+    float wide = mix(unit*.035, pool*.85, clamp(along/len, 0., 1.));
     float shaft = exp(-1.6*off*off/(wide*wide));
     shaft *= smoothstep(-.12*len, .42*len, along)*(1. - smoothstep(len - .2*pool, len + pool, along));
-    shaft *= .72*min(1.6, unit*.17/wide);
+    shaft *= .42*min(1.5, unit*.105/wide);
     vec2 q = p - aim;
-    float spot = exp(-1.5*dot(q, q)/(pool*pool))*.3*min(1.7, pow(unit*.17/pool, 2.));
+    float spot = exp(-1.5*dot(q, q)/(pool*pool))*.2*min(1.6, pow(unit*.105/pool, 2.));
     float shine = (shaft + spot)*beam*(1. - .6*behind*(1. - raise));
     vec2 rim = max(abs(sunB + dB*perPxB - .5) - .5, 0.);
     shine *= 1. - look*step(.0001, rim.x + rim.y);     // none on the wall
@@ -149,6 +152,8 @@
   gl.uniform1i(gl.getUniformLocation(program, "texA"), 0);
   gl.uniform1i(gl.getUniformLocation(program, "texB"), 1);
   gl.uniform1i(gl.getUniformLocation(program, "mask"), 2);
+  gl.uniform1i(gl.getUniformLocation(program, "wholeA"), 3);
+  gl.uniform1i(gl.getUniformLocation(program, "wholeB"), 4);
 
   // -------------------------------------------------------------- textures
 
@@ -163,13 +168,20 @@
     return t;
   }
 
+  async function picture(file) {
+    const img = new Image();
+    img.src = new URL("paintings/" + file, ROOT);
+    await img.decode();
+    return img;
+  }
+
   const loading = {};
   function load(name) {
     return loading[name] ??= (async () => {
-      const img = new Image();
-      img.src = new URL("paintings/" + PAINTINGS[name].file, ROOT);
-      await img.decode();
-      return { ...PAINTINGS[name], name, tex: texture(img), w: img.naturalWidth, h: img.naturalHeight };
+      const { file, whole } = PAINTINGS[name];
+      const [img, other] = await Promise.all([picture(file), whole && picture(whole)]);
+      const tex = texture(img);
+      return { ...PAINTINGS[name], name, tex, whole: other ? texture(other) : tex, w: img.naturalWidth, h: img.naturalHeight };
     })().catch((e) => { delete loading[name]; throw e; });
   }
 
@@ -213,6 +225,10 @@
     pen.fillStyle = "#000"; pen.fillRect(0, 0, pad.width, pad.height);
     pen.globalCompositeOperation = "lighter";
     const port = main.getBoundingClientRect();
+    const behind = (r, inside) => {
+      const top = inside ? Math.max(r.top, port.top + 8) : r.top, end = inside ? Math.min(r.bottom, port.bottom - 8) : r.bottom;
+      if (end > top) pen.fillRect((r.left - 12) / 4 - 9999, (top - 4) / 4, (r.width + 24) / 4, (end - top + 8) / 4);
+    };
     const lines = (root, color, inside) => {
       // Only the shadows land on the canvas; the boxes themselves are far off it.
       pen.fillStyle = pen.shadowColor = color; pen.shadowBlur = 6; pen.shadowOffsetX = 9999;
@@ -220,14 +236,12 @@
       while (walk.nextNode()) {
         if (!walk.currentNode.data.trim()) continue;
         range.selectNodeContents(walk.currentNode);
-        for (const r of range.getClientRects()) {
-          const top = inside ? Math.max(r.top, port.top + 8) : r.top, end = inside ? Math.min(r.bottom, port.bottom - 8) : r.bottom;
-          if (end > top) pen.fillRect((r.left - 12) / 4 - 9999, (top - 4) / 4, (r.width + 24) / 4, (end - top + 8) / 4);
-        }
+        for (const r of range.getClientRects()) behind(r, inside);
       }
+      for (const icon of root.querySelectorAll("svg")) behind(icon.getBoundingClientRect(), inside);
     };
     lines(main, "#f00", true);
-    lines(nav, "#0f0"); lines(button, "#00f");
+    lines(nav, "#0f0"); lines(links, "#00f");
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, maskTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pad);
     for (const [k, v] of [["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"], ["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"]])
@@ -291,6 +305,8 @@
 
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, from.art.tex);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, to.art.tex);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, from.art.whole);
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, to.art.whole);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     if (trip) {
@@ -385,15 +401,17 @@
   nav.addEventListener("focusout", () => { focus = null; redraw(); });
 
   // Step back to see the whole canvas. The arrows still walk between paintings.
-  function show(on) {
+  function show(on, byKey = false) {
     looking = on;
     html.classList.toggle("looking", on);
-    button.textContent = on ? "back to the page" : "see the painting";
     stale = true; redraw();
+    if (byKey) (on ? close : main.querySelector(".look")).focus({ preventScroll: true });
   }
-  button.addEventListener("click", () => show(!looking));
+  // The eye is part of each page, so listen for it from above.
+  document.addEventListener("click", (e) => e.target.closest(".look") && show(true, !e.detail));
+  close.addEventListener("click", (e) => show(false, !e.detail));
   canvas.addEventListener("click", () => looking && show(false));
-  addEventListener("keydown", (e) => e.key === "Escape" && looking && show(false));
+  addEventListener("keydown", (e) => e.key === "Escape" && looking && show(false, true));
 
   addEventListener("resize", relayout);
   document.fonts?.ready.then(relayout);
@@ -402,7 +420,8 @@
   // First visit: the light comes up out of the dark.
   wire();
   load(document.body.dataset.scene).then(async (art) => {
-    const night = { ...art, tex: texture(new ImageData(new Uint8ClampedArray([27, 19, 13, 255]), 1, 1)) };
+    const dusk = texture(new ImageData(new Uint8ClampedArray([27, 19, 13, 255]), 1, 1));
+    const night = { ...art, tex: dusk, whole: dusk };
     const zoom = zoomOf(document);
     busy = true;
     await travel({ art, zoom }, { from: { art: night, zoom }, length: calm.matches ? FADE : DAWN, dawn: true });

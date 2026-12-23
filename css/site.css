@@ -80,14 +80,23 @@ footer {
   display: flex; justify-content: flex-end; align-items: center; gap: 1.5rem;
   pointer-events: none;
 }
-#look {
-  flex: none; padding: .5rem 1rem; min-height: 2.75rem; pointer-events: auto; cursor: pointer;
-  font: inherit; font-feature-settings: inherit; color: var(--ink); background: none;
-  border: 1px solid; border-color: color-mix(in srgb, currentColor 45%, transparent); border-radius: 2rem;
-  transition: color .6s .3s, border-color .3s;
+/* Icon buttons: no box, a full-size target, a ring on hover. */
+.icon {
+  flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+  color: var(--ink); background: none; border: 1px solid transparent; border-radius: 50%;
+  pointer-events: auto; cursor: pointer; transition: border-color .3s;
 }
-[data-scene="ulysses"] #look { color: var(--light); }
-#look:hover { border-color: currentColor; }
+.icon:hover { border-color: currentColor; }
+.icon svg { display: block; width: 1.25rem; height: 1.25rem; fill: currentColor; }
+.icon .line { width: 1.75rem; height: 1.75rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+header { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+header h1 { margin: 0; }
+
+#links { display: flex; gap: .5rem; margin-right: -.75rem; }
+#links .icon { transition: color .6s .3s, border-color .3s; }
+[data-scene="ulysses"] #links .icon { color: var(--light); }
+#close { position: absolute; right: calc(var(--gutter) - .5rem); }
 #credit { margin: 0 auto 0 0; font-size: .875rem; line-height: 1.4; }
 .js #credit { opacity: 0; transition: opacity .4s; }
 
@@ -95,9 +104,10 @@ footer {
 .looking body[data-scene] { --ink: var(--light); }
 .looking #credit { opacity: 1; transition-delay: .6s; }
 .looking #light { cursor: zoom-out; }
-nav, main { visibility: visible; transition: opacity .45s, visibility 0s; }
-.looking :is(nav, main) { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
-html:not(.js) #look { display: none; }
+nav, main, #links { visibility: visible; transition: opacity .45s, visibility 0s; }
+.looking :is(nav, main, #links), html:not(.looking) #close { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
+#close { transition: opacity .45s; }
+html:not(.js) :is(.look, #close) { display: none; }
 
 @media (max-width: 720px) {
   :root { --bar: 4.5rem; }
