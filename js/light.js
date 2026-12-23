@@ -8,13 +8,13 @@
   // at:   where on screen the source should sit, if the crop leaves room
   // glow: colour of the light
   // dark: true when the text is dark, so the painting is lifted behind it
+  // foot: the same, for the button at the bottom
   const PAINTINGS = {
-    ulysses:            { file: "ulysses.jpg",            sun: [.785, .741], at: [.74, .74], glow: [1, .91, .62],  dark: true },
-    sonzondergang:      { file: "sonzondergang.jpg",      sun: [.4775, .575], at: [.5, .5], glow: [1, .93, .66],  dark: true },
-    "sonzondergang-cool": { file: "sonzondergang-cool.jpg", sun: [.4775, .575], at: [.5, .5], glow: [1, .93, .66], dark: true },
-    blastfurnace:       { file: "blastfurnace.jpg",       sun: [.497, .222], at: [.5, .33],  glow: [1, .74, .36],  dark: false },
+    ulysses:            { file: "ulysses.jpg",            sun: [.785, .741], at: [.74, .74], glow: [1, .87, .54],  dark: true,  foot: false },
+    sonzondergang:      { file: "sonzondergang-cool.jpg", sun: [.4775, .575], at: [.5, .5],  glow: [1, .84, .46],  dark: true,  foot: true },
+    blastfurnace:       { file: "blastfurnace.jpg",       sun: [.497, .216], at: [.5, .33],  glow: [1, .74, .36],  dark: false, foot: false },
   };
-  const TRAVEL = 2000, DAWN = 1900, FADE = 900;   // milliseconds
+  const TRAVEL = 2000, DAWN = 1900, FADE = 900, LOOK = 1100;   // milliseconds
 
   const html = document.documentElement;
   const canvas = document.getElementById("light");
@@ -23,6 +23,7 @@
   html.classList.add("js");
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const nav = document.querySelector("nav");
+  const button = document.getElementById("look");
   let main = document.querySelector("main");
   main.classList.add("away");
 
@@ -34,12 +35,11 @@
   const FRAG = `#version 300 es
   precision highp float;
   out vec4 color;
-  uniform sampler2D texA, texB;
+  uniform sampler2D texA, texB, mask;
   uniform vec2 res, lightA, lightB, sunA, sunB, perPxA, perPxB, aim;
-  uniform float lodA, lodB, blurA, blurB, front, flare, plain, ratio;
+  uniform float lodA, lodB, blurA, blurB, front, flare, plain;
   uniform vec3 glow;
-  uniform vec4 words;          // text block: centre, half size
-  uniform float bar, feather, veil, lift, beam;
+  uniform float veil, lift, footLift, beam, look;
 
   float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float noise(vec2 p){
@@ -49,29 +49,36 @@
   float rays(vec2 dir){ return .5*noise(dir*5. + 9.) + .32*noise(dir*15. + 31.) + .18*noise(dir*44. + 77.); }
   vec2 mirror(vec2 u){ return 1. - abs(1. - mod(u, 2.)); }
 
-  // The painting seen from its light source. Taps run along the line back to
-  // the source (streaks) and over a small disc (softening behind text).
-  vec3 paint(sampler2D t, vec2 d, vec2 sun, vec2 perPx, float lod, float streak, float soft, float jit){
-    if (streak < .002 && soft < .01) return textureLod(t, mirror(sun + d*perPx), lod).rgb;
-    vec3 sum = vec3(0.); float total = 0.;
-    for (int i = 0; i < 22; i++) {
-      float k = (float(i) + jit) / 22.;
-      float a = float(i)*2.39996 + jit*6.283;
-      vec2 q = d*(1. - streak*k) + vec2(cos(a), sin(a))*sqrt(k)*soft*13.*ratio;
-      float w = 1. - .6*k*step(.002, streak);
-      sum += w*textureLod(t, mirror(sun + q*perPx), lod + soft*2.2).rgb; total += w;
+  // The painting seen from its light source, streaked along the line back to it.
+  // Past its edge the painting continues in mirror image, or, when the whole
+  // canvas is on show, gives way to a dark wall that catches a little colour.
+  vec3 paint(sampler2D t, vec2 d, vec2 sun, vec2 perPx, float lod, float streak, float jit){
+    vec2 at = sun + d*perPx;
+    vec3 c;
+    if (streak < .002) c = textureLod(t, mirror(at), lod).rgb;
+    else {
+      vec3 sum = vec3(0.); float total = 0.;
+      for (int i = 0; i < 22; i++) {
+        float k = (float(i) + jit) / 22., w = 1. - .6*k;
+        sum += w*textureLod(t, mirror(sun + d*(1. - streak*k)*perPx), lod).rgb; total += w;
+      }
+      c = sum/total;
     }
-    return sum/total;
+    if (look < .001) return c;
+    vec2 past = max(abs(at - .5) - .5, 0.)/perPx;
+    vec3 wall = vec3(.055, .042, .034) + .1*textureLod(t, clamp(at, 0., 1.), 6.5).rgb*exp(-length(past)*look/(.12*res.y));
+    return mix(c, wall, look*smoothstep(0., 1.5, length(past)));
   }
 
   void main(){
     vec2 p = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y);
     float jit = hash(p*.731);
 
-    // How strongly this pixel sits behind text.
-    vec2 e = max(abs(p - words.xy) - words.zw, 0.);
-    float behind = (1. - smoothstep(0., feather, length(e)))*veil;
-    behind = max(behind, 1. - smoothstep(bar*.7, bar*1.9, p.y));
+    // How strongly this pixel sits behind text: red for the page, green for the
+    // navigation, blue for the button, all drawn line by line from where the words really are.
+    vec3 m = texture(mask, p/res).rgb;
+    float behind = max(smoothstep(0., .55, m.r)*veil, smoothstep(0., .55, max(m.g, m.b)))*(1. - look);
+    float raise = m.b > .001 ? footLift : lift;
 
     vec2 dA = p - lightA, dB = p - lightB;
     float reach = length(max(lightB, res - lightB));
@@ -84,30 +91,44 @@
     open = mix(open, front, plain);
 
     vec3 c = vec3(0.);
-    float soft = behind*mix(.3, .8, lift);
-    if (open < .999) c = paint(texA, dA, sunA, perPxA, lodA, blurA, soft, jit);
-    if (open > .001) c = mix(c, paint(texB, dB, sunB, perPxB, lodB, blurB, soft, jit), open);
+    if (open < .999) c = paint(texA, dA, sunA, perPxA, lodA, blurA, jit);
+    if (open > .001) c = mix(c, paint(texB, dB, sunB, perPxB, lodB, blurB, jit), open);
 
     float burst = flare*(exp(-r*5.)*.85 + exp(-r*1.7)*smoothstep(.35, .75, ray)*.75);
 
-    // A single beam from the source to the current word.
-    vec2 to = aim - lightB; float len = length(to); to /= len;
+    // Light thrown from the source to the cursor. The source is an area, not a
+    // point, so the beam gathers gradually. It widens with distance, and as the
+    // same light covers more canvas it dims: by width along the beam, by area
+    // in the pool where it lands.
+    float unit = min(res.x, res.y) + .25*abs(res.x - res.y);
+    vec2 to = aim - lightB; float len = max(length(to), 1.); to /= len;
     float along = dot(dB, to), off = abs(dB.x*to.y - dB.y*to.x);
-    float width = ratio*3. + along*.055;
-    float shaft = along > 0. ? pow(1. - smoothstep(0., width*1.25, off), 1.4)*(1. - smoothstep(len*.8, len*1.25, along)) : 0.;
-    shaft *= beam*(.2 + .7*exp(-along/(len*.22)) + .16*smoothstep(.75, 1., along/len))*smoothstep(0., len*.06, along);
+    float pool = unit*.075 + len*.19;
+    float wide = mix(unit*.055, pool*.85, clamp(along/len, 0., 1.));
+    float shaft = exp(-1.6*off*off/(wide*wide));
+    shaft *= smoothstep(-.12*len, .42*len, along)*(1. - smoothstep(len - .2*pool, len + pool, along));
+    shaft *= .72*min(1.6, unit*.17/wide);
+    vec2 q = p - aim;
+    float spot = exp(-1.5*dot(q, q)/(pool*pool))*.3*min(1.7, pow(unit*.17/pool, 2.));
+    float shine = (shaft + spot)*beam*(1. - .6*behind*(1. - raise));
+    vec2 rim = max(abs(sunB + dB*perPxB - .5) - .5, 0.);
+    shine *= 1. - look*step(.0001, rim.x + rim.y);     // none on the wall
 
-    // Behind text, cap the brightness under light ink or raise it under dark ink.
+    // It lights the paint, so dark strokes stay dark and the picture shows through.
     vec3 lin = pow(c, vec3(2.2));
-    float lum = dot(lin, vec3(.2126, .7152, .0722));
-    vec3 low = lin*.062/(lum + .045);
-    vec3 pale = pow(vec3(1., .915, .74), vec3(2.2));
-    vec3 high = mix(lin, pale, clamp((.47 - lum)/(.82 - lum), 0., 1.));
-    lin = mix(lin, mix(low, high, lift), behind);
-    c = pow(lin, vec3(1./2.2));
+    // Highlights ease toward white instead of clipping.
+    vec3 gain = 4.*shine*glow;
+    lin = (lin + .03*shine*glow)*(1. + gain)/(1. + gain*lin);
+    lin = 1. - (1. - min(lin, 1.))*(1. - clamp(burst, 0., 1.)*pow(glow, vec3(2.2)));
 
-    float shine = clamp(burst + shaft*(1. - behind*.55*(1. - lift)), 0., 1.);
-    c = 1. - (1. - c)*(1. - shine*glow);
+    // Behind text only the tones that would swallow the words are moved.
+    float lum = dot(lin, vec3(.2126, .7152, .0722));
+    vec3 low = lin*.098/(lum + .065);
+    low = mix(lin, low, smoothstep(.02, .09, lum));
+    vec3 pale = pow(vec3(1., .915, .74), vec3(2.2));
+    vec3 high = mix(lin, pale, clamp((.36 - lum)/(.82 - lum), 0., 1.)*.94);
+    lin = mix(lin, mix(low, high, raise), behind);
+    c = pow(lin, vec3(1./2.2));
     color = vec4(c + (jit - .5)/255., 1.);
   }`;
 
@@ -127,6 +148,7 @@
   const u = (name, ...v) => gl["uniform" + v.length + "f"](loc[name] ??= gl.getUniformLocation(program, name), ...v);
   gl.uniform1i(gl.getUniformLocation(program, "texA"), 0);
   gl.uniform1i(gl.getUniformLocation(program, "texB"), 1);
+  gl.uniform1i(gl.getUniformLocation(program, "mask"), 2);
 
   // -------------------------------------------------------------- textures
 
@@ -155,7 +177,8 @@
 
   let now;                    // { art, zoom } on screen
   let trip = null;            // the transition under way
-  let aim = null, hover = null;
+  let aim = null, pointer = null, focus = null;
+  let looking = false, look = 0;   // whole canvas on show, and how far along
   let veil = 0;
   let swapping = false;       // true until the new page's words are in place
   let last = 0, queued = false;
@@ -165,28 +188,52 @@
   const step = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 
   // Cover the window with the painting, sliding the crop to favour the light.
-  function frame({ art, zoom }, W, H) {
+  // As look goes to 1, pull back until the whole canvas fits.
+  function frame({ art, zoom }, W, H, open) {
     const s = Math.max(W / art.w, H / art.h) * 1.015;   // trims the frame edges in the photos
     const place = (size, view, sun, at) => clamp(at * view - sun * size, view - size, 0) + sun * size;
+    const x = place(art.w * s, W, art.sun[0], art.at[0]), y = place(art.h * s, H, art.sun[1], art.at[1]);
+    const edge = Math.min(W, H) * .05, foot = H * 72 / innerHeight;
+    const f = Math.min((W - 2 * edge) / art.w, (H - edge - foot) / art.h);
     return {
-      light: [place(art.w * s, W, art.sun[0], art.at[0]), place(art.h * s, H, art.sun[1], art.at[1])],
-      scale: s * zoom,
+      light: [mix(x, W / 2 + (art.sun[0] - .5) * art.w * f, open), mix(y, (H + edge - foot) / 2 + (art.sun[1] - .5) * art.h * f, open)],
+      scale: Math.pow(s * zoom, 1 - open) * Math.pow(f, open),
     };
   }
 
-  // The widest line of text, so the softened area hugs the words.
-  let inkWidth = null;
-  function measure(box) {
-    const range = document.createRange(), walk = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
-    let right = box.left + 40;
-    while (walk.nextNode()) {
-      if (!walk.currentNode.data.trim()) continue;
-      range.selectNodeContents(walk.currentNode);
-      for (const r of range.getClientRects()) right = Math.max(right, r.right);
-    }
-    return right - box.left;
+  // A small picture of where the lines of text are, with soft edges. The shader
+  // uses it to adjust the painting only right behind the words.
+  const pad = document.createElement("canvas"), pen = pad.getContext("2d");
+  const maskTex = gl.createTexture();
+  const range = document.createRange();
+  let stale = true;
+  function drawMask(W, H) {
+    stale = false;
+    pad.width = Math.ceil(W / 4); pad.height = Math.ceil(H / 4);
+    pen.fillStyle = "#000"; pen.fillRect(0, 0, pad.width, pad.height);
+    pen.globalCompositeOperation = "lighter";
+    const port = main.getBoundingClientRect();
+    const lines = (root, color, inside) => {
+      // Only the shadows land on the canvas; the boxes themselves are far off it.
+      pen.fillStyle = pen.shadowColor = color; pen.shadowBlur = 6; pen.shadowOffsetX = 9999;
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) {
+        if (!walk.currentNode.data.trim()) continue;
+        range.selectNodeContents(walk.currentNode);
+        for (const r of range.getClientRects()) {
+          const top = inside ? Math.max(r.top, port.top + 8) : r.top, end = inside ? Math.min(r.bottom, port.bottom - 8) : r.bottom;
+          if (end > top) pen.fillRect((r.left - 12) / 4 - 9999, (top - 4) / 4, (r.width + 24) / 4, (end - top + 8) / 4);
+        }
+      }
+    };
+    lines(main, "#f00", true);
+    lines(nav, "#0f0"); lines(button, "#00f");
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, maskTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pad);
+    for (const [k, v] of [["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"], ["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"]])
+      gl.texParameteri(gl.TEXTURE_2D, gl["TEXTURE_" + k], gl[v]);
   }
-  function relayout() { inkWidth = null; redraw(); }
+  function relayout() { stale = true; redraw(); }
 
   function draw(time) {
     queued = false;
@@ -203,7 +250,9 @@
     let t = 1;
     if (trip) { trip.start ??= time; t = clamp((time - trip.start) / trip.length); }
     const from = trip ? trip.from : now, to = trip ? trip.to : now;
-    const a = frame(from, W, H), b = frame(to, W, H);
+    look = clamp(look + (looking ? 1 : -1) * (calm.matches ? 1 : dt / LOOK));
+    const open = step(0, 1, look);
+    const a = frame(from, W, H, open), b = frame(to, W, H, open);
     const quiet = !trip || trip.quiet;
 
     const go = quiet ? 1 : step(.08, .82, t);
@@ -212,7 +261,7 @@
     const scaleA = a.scale * (quiet ? 1 : 1 + .35 * step(0, .8, t));
     const scaleB = b.scale * (quiet ? 1 : 1 + .3 * (1 - step(.25, 1, t)));
 
-    u("res", W, H); u("ratio", ratio);
+    u("res", W, H); u("look", open);
     u("lightA", ...lightA); u("lightB", ...lightB);
     u("sunA", ...from.art.sun); u("sunB", ...to.art.sun);
     u("perPxA", 1 / (from.art.w * scaleA), 1 / (from.art.h * scaleA));
@@ -224,23 +273,18 @@
     u("flare", quiet ? 0 : Math.sin(Math.PI * Math.pow(t, .8)));
     u("glow", ...to.art.glow.map((g, i) => mix(from.art.glow[i], g, t)));
 
-    // Text block and navigation.
-    const box = main.querySelector("article").getBoundingClientRect(), port = main.getBoundingClientRect();
-    inkWidth ??= measure(box);
-    const top = Math.max(box.top, port.top), bottom = Math.max(top, Math.min(box.bottom, port.bottom));
-    u("words", (box.left + inkWidth / 2) * ratio, (top + bottom) / 2 * ratio, (inkWidth / 2 + 14) * ratio, ((bottom - top) / 2 + 6) * ratio);
-    u("feather", Math.min(150, cssW * .16) * ratio);
-    u("bar", nav.offsetHeight * ratio);
+    if (stale) drawMask(cssW, cssH);
     const wantVeil = main.classList.contains("away") ? 0 : 1;
     veil += clamp(wantVeil - veil, -dt / 450, dt / 450);
     u("veil", veil * veil * (3 - 2 * veil));
     u("lift", mix(+from.art.dark, +to.art.dark, step(.35, .65, t)));
+    u("footLift", mix(+from.art.foot, +to.art.foot, step(.35, .65, t)));
 
-    // The beam leans toward whichever word is hovered, else the current page.
-    const word = hover || nav.querySelector("[aria-current]");
-    const w = word.getBoundingClientRect(), want = [w.left + w.width / 2, w.bottom - 4];
+    // The light follows the cursor. Until there is one, it rests on the current word.
+    const word = (focus || nav.querySelector("[aria-current]")).getBoundingClientRect();
+    const want = !focus && pointer || [word.left + word.width / 2, word.bottom - 4];
     aim ??= want.slice();
-    const ease = calm.matches ? 1 : 1 - Math.exp(-dt / 130);
+    const ease = calm.matches ? 1 : 1 - Math.exp(-dt / 110);
     aim = aim.map((v, i) => v + (want[i] - v) * ease);
     u("aim", aim[0] * ratio, aim[1] * ratio);
     u("beam", trip?.dawn ? step(.6, 1, t) : 1);
@@ -253,7 +297,7 @@
       if (t >= trip.reveal && !swapping) main.classList.remove("away");
       if (t >= 1) { const done = trip.done; now = trip.to; trip = null; done(); }
       redraw();
-    } else if (veil !== wantVeil || Math.hypot(want[0] - aim[0], want[1] - aim[1]) > .3) redraw();
+    } else if (veil !== wantVeil || look !== +looking || Math.hypot(want[0] - aim[0], want[1] - aim[1]) > .3) redraw();
   }
   function redraw() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
 
@@ -267,68 +311,47 @@
 
   // ----------------------------------------------------------------- pages
 
-  // The branch keeps both versions of Zonsondergang while the A/B choice is open.
-  let version = "sonzondergang-cool";
-  try { version = localStorage.getItem("sonzondergang") || version; } catch {}
-  if (!PAINTINGS[version]) version = "sonzondergang-cool";
-
-  const pick = (scene) => scene === "sonzondergang" ? version : scene;
   const zoomOf = (doc) => +(doc.body.dataset.zoom || 1);
 
-  function wire() {
-    main.addEventListener("scroll", redraw, { passive: true });
-    for (const input of main.querySelectorAll("[name=version]")) {
-      input.checked = input.value === version;
-      input.addEventListener("change", () => {
-        version = input.value;
-        try { localStorage.setItem("sonzondergang", version); } catch {}
-        visit(location.href, { swap: false });
-      });
-    }
-  }
+  const wire = () => main.addEventListener("scroll", relayout, { passive: true });
 
   let busy = false, next = null;
-  async function visit(url, { push = false, swap = true } = {}) {
-    if (busy) { next = [url, { push, swap }]; return; }
+  async function visit(url, { push = false } = {}) {
+    if (busy) { next = [url, { push }]; return; }
     busy = true;
     try {
-      if (!swap) {
-        const art = await load(pick(document.body.dataset.scene));
-        if (art !== now.art) await travel({ art, zoom: now.zoom }, { quiet: true });
-      } else {
-        const reply = await fetch(url);
-        if (!reply.ok) throw new Error(reply.status);
-        const doc = new DOMParser().parseFromString(await reply.text(), "text/html");
-        const art = await load(pick(doc.body.dataset.scene));
-        if (push) history.pushState(null, "", url);
-        here = bare(url);
-        swapping = true;
-        main.classList.add("away");
-        hover = null;
-        // Links are relative, so resolve them against the page they came from.
-        for (const a of doc.querySelectorAll("a[href]")) a.href = new URL(a.getAttribute("href"), url);
-        [...nav.querySelectorAll("a")].forEach((a, i) => {
-          const other = doc.querySelectorAll("nav a")[i];
-          a.href = other.href;
-          if (other.hasAttribute("aria-current")) a.setAttribute("aria-current", other.getAttribute("aria-current"));
-          else a.removeAttribute("aria-current");
-        });
-        const trip = travel({ art, zoom: zoomOf(doc) });
-        await new Promise((r) => setTimeout(r, 450));       // old words fade first
-        const fresh = document.adoptNode(doc.querySelector("main"));
-        fresh.classList.add("away");
-        main.replaceWith(fresh); main = fresh;
-        document.title = doc.title;
-        document.body.dataset.scene = doc.body.dataset.scene;
-        inkWidth = null; swapping = false;
-        wire();
-        await trip;
-        main.classList.remove("away");
-        main.querySelector("h1").focus({ preventScroll: true });
-      }
+      const reply = await fetch(url);
+      if (!reply.ok) throw new Error(reply.status);
+      const doc = new DOMParser().parseFromString(await reply.text(), "text/html");
+      const art = await load(doc.body.dataset.scene);
+      if (push) history.pushState(null, "", url);
+      here = bare(url);
+      swapping = true;
+      main.classList.add("away");
+      // Links are relative, so resolve them against the page they came from.
+      for (const a of doc.querySelectorAll("a[href]")) a.href = new URL(a.getAttribute("href"), url);
+      [...nav.querySelectorAll("a")].forEach((a, i) => {
+        const other = doc.querySelectorAll("nav a")[i];
+        a.href = other.href;
+        if (other.hasAttribute("aria-current")) a.setAttribute("aria-current", other.getAttribute("aria-current"));
+        else a.removeAttribute("aria-current");
+      });
+      const trip = travel({ art, zoom: zoomOf(doc) });
+      await new Promise((r) => setTimeout(r, 450));       // old words fade first
+      const fresh = document.adoptNode(doc.querySelector("main"));
+      fresh.classList.add("away");
+      main.replaceWith(fresh); main = fresh;
+      document.title = doc.title;
+      document.body.dataset.scene = doc.body.dataset.scene;
+      document.getElementById("credit").replaceWith(document.adoptNode(doc.getElementById("credit")));
+      stale = true; swapping = false;
+      wire();
+      await trip;
+      main.classList.remove("away");
+      if (!looking) main.querySelector("h1").focus({ preventScroll: true });
     } catch (e) {
-      if (swap) { location.href = url; return; }
-      console.error(e);
+      location.href = url;
+      return;
     }
     busy = false;
     if (next) { const n = next; next = null; visit(...n); }
@@ -354,20 +377,31 @@
     links[links.findIndex((a) => a.hasAttribute("aria-current")) + by]?.click();
   });
 
-  for (const a of nav.querySelectorAll("a")) {
-    const on = () => { hover = a; redraw(); }, off = () => { hover = null; redraw(); };
-    a.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && on());
-    a.addEventListener("pointerleave", off);
-    a.addEventListener("focus", () => a.matches(":focus-visible") && on());
-    a.addEventListener("blur", off);
+  const follow = (e) => { pointer = [e.clientX, e.clientY]; focus = null; redraw(); };
+  addEventListener("pointermove", follow, { passive: true });
+  addEventListener("pointerdown", follow, { passive: true });
+  html.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { pointer = null; redraw(); } });
+  nav.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) { focus = e.target; redraw(); } });
+  nav.addEventListener("focusout", () => { focus = null; redraw(); });
+
+  // Step back to see the whole canvas. The arrows still walk between paintings.
+  function show(on) {
+    looking = on;
+    html.classList.toggle("looking", on);
+    button.textContent = on ? "back to the page" : "see the painting";
+    stale = true; redraw();
   }
+  button.addEventListener("click", () => show(!looking));
+  canvas.addEventListener("click", () => looking && show(false));
+  addEventListener("keydown", (e) => e.key === "Escape" && looking && show(false));
+
   addEventListener("resize", relayout);
   document.fonts?.ready.then(relayout);
   canvas.addEventListener("webglcontextlost", () => { html.classList.remove("js"); main.classList.remove("away"); });
 
   // First visit: the light comes up out of the dark.
   wire();
-  load(pick(document.body.dataset.scene)).then(async (art) => {
+  load(document.body.dataset.scene).then(async (art) => {
     const night = { ...art, tex: texture(new ImageData(new Uint8ClampedArray([27, 19, 13, 255]), 1, 1)) };
     const zoom = zoomOf(document);
     busy = true;
@@ -375,6 +409,6 @@
     busy = false;
     if (next) { const n = next; next = null; visit(...n); }
     // Fetch the other paintings now so the first click does not wait.
-    for (const name of ["ulysses", "sonzondergang", "blastfurnace"]) load(pick(name)).catch(() => {});
+    for (const name of ["ulysses", "sonzondergang", "blastfurnace"]) load(name).catch(() => {});
   }).catch(() => { html.classList.remove("js"); main.classList.remove("away"); });
 })();

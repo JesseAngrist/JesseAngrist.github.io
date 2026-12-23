@@ -58,11 +58,10 @@ nav a:hover::after { transform: scale(.55); }
 nav a[aria-current]::after { transform: scale(1); }
 
 main {
-  position: fixed; inset: var(--bar) 0 0; overflow-y: auto;
+  position: fixed; inset: var(--bar) 0 4.5rem; overflow-y: auto;
   padding: 2.5rem var(--gutter) 4rem;
   -webkit-mask-image: linear-gradient(transparent, #000 1.75rem, #000 calc(100% - 2rem), transparent);
   mask-image: linear-gradient(transparent, #000 1.75rem, #000 calc(100% - 2rem), transparent);
-  transition: opacity .45s;
 }
 .js main.away { opacity: 0; }
 
@@ -75,17 +74,35 @@ ul { list-style: none; margin: 0 0 1rem; padding: 0; }
 li { margin-bottom: 1rem; }
 li a, li strong { font-weight: 700; }
 li span { display: block; }
-small { display: block; margin-top: 2rem; font-size: .875rem; line-height: 1.5; }
 
-fieldset { margin: 2rem 0 0; padding: 0; border: 0; }
-legend { padding: 0; margin-bottom: .25rem; }
-fieldset label { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; margin-right: 1.5rem; cursor: pointer; }
-input[type="radio"] { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--ink); }
-html:not(.js) fieldset { display: none; }
+footer {
+  position: fixed; z-index: 2; inset: auto 0 0; height: 4.5rem; padding: 0 var(--gutter);
+  display: flex; justify-content: flex-end; align-items: center; gap: 1.5rem;
+  pointer-events: none;
+}
+#look {
+  flex: none; padding: .5rem 1rem; min-height: 2.75rem; pointer-events: auto; cursor: pointer;
+  font: inherit; font-feature-settings: inherit; color: var(--ink); background: none;
+  border: 1px solid; border-color: color-mix(in srgb, currentColor 45%, transparent); border-radius: 2rem;
+  transition: color .6s .3s, border-color .3s;
+}
+[data-scene="ulysses"] #look { color: var(--light); }
+#look:hover { border-color: currentColor; }
+#credit { margin: 0 auto 0 0; font-size: .875rem; line-height: 1.4; }
+.js #credit { opacity: 0; transition: opacity .4s; }
+
+/* Looking at the whole canvas: the words step aside and the label appears. */
+.looking body[data-scene] { --ink: var(--light); }
+.looking #credit { opacity: 1; transition-delay: .6s; }
+.looking #light { cursor: zoom-out; }
+nav, main { visibility: visible; transition: opacity .45s, visibility 0s; }
+.looking :is(nav, main) { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
+html:not(.js) #look { display: none; }
 
 @media (max-width: 720px) {
   :root { --bar: 4.5rem; }
   main { padding-top: 1.75rem; }
+  #credit { font-size: .8125rem; line-height: 1.3; }
   /* The furnace's light is high on the canvas, so its words start beneath it. */
   [data-scene="blastfurnace"] main { padding-top: 38vh; }
 }
@@ -93,10 +110,10 @@ html:not(.js) fieldset { display: none; }
 /* Without scripts or WebGL2 the paintings are plain backgrounds. */
 html:not(.js) body { background: center / cover no-repeat fixed; }
 html:not(.js) [data-scene="ulysses"] { background-image: url("../paintings/ulysses.jpg"); background-position: 78% 50%; }
-html:not(.js) [data-scene="sonzondergang"] { background-image: url("../paintings/sonzondergang.jpg"); }
+html:not(.js) [data-scene="sonzondergang"] { background-image: url("../paintings/sonzondergang-cool.jpg"); }
 html:not(.js) [data-scene="blastfurnace"] { background-image: url("../paintings/blastfurnace.jpg"); background-position: 50% 0; }
-html:not(.js) :is(nav, article) { background: rgb(255 240 208 / .8); }
-html:not(.js) [data-scene="blastfurnace"] :is(nav, article) { background: rgb(28 16 10 / .85); }
+html:not(.js) :is(nav, article, footer) { background: rgb(255 240 208 / .8); }
+html:not(.js) [data-scene="blastfurnace"] :is(nav, article, footer) { background: rgb(28 16 10 / .85); }
 html:not(.js) article { padding: 1.5rem; }
 
 @media (prefers-reduced-motion: reduce) { *, *::after { transition-duration: .01s !important; } }

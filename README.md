@@ -17,4 +17,8 @@ To run it locally: `python3 -m http.server`, then open http://localhost:8000.
 
 **Font.** `fonts/` holds the NoLoopK build of [Fantasque Sans Mono](https://github.com/belluzj/fantasque-sans) 1.8.0, which is stylistic set 1 built in.
 
-**Zonsondergang A/B.** The writing page has a temporary control that switches between `sonzondergang.jpg` (A) and `sonzondergang-cool.jpg` (B). To finish: delete the `<fieldset>` in `writing/index.html` and set the default `version` in `js/light.js`. To make B stronger or weaker: `python3 tools/cool_sonzondergang.py paintings/sonzondergang.jpg paintings/sonzondergang-cool.jpg 0.75`.
+**Text.** The painting is never blurred. The shader only shifts tones that would swallow the words, line by line, right behind them.
+
+**Beam.** It follows the cursor. The block that starts "Light thrown from the source" in `js/light.js` sets how wide it opens and how it dims with distance.
+
+**Zonsondergang.** The site uses `sonzondergang-cool.jpg`, made from the original beside it. To make it stronger or weaker: `python3 tools/cool_sonzondergang.py paintings/sonzondergang.jpg paintings/sonzondergang-cool.jpg 0.75`.
