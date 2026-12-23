@@ -59,10 +59,19 @@ nav a[aria-current]::after { transform: scale(1); }
 main {
   position: fixed; inset: var(--bar) 0 4.5rem; overflow-y: auto;
   padding: 2.5rem var(--gutter) 4rem;
-  -webkit-mask-image: linear-gradient(transparent, #000 1.75rem, #000 calc(100% - 2rem), transparent);
-  mask-image: linear-gradient(transparent, #000 1.75rem, #000 calc(100% - 2rem), transparent);
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--fade, 1.75rem), #000 calc(100% - 2rem), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--fade, 1.75rem), #000 calc(100% - 2rem), transparent);
 }
 .js main.away { opacity: 0; }
+
+:is([data-scene="ulysses"], [data-scene="keelmen"]) {
+  --ink: #140a05;
+}
+/* Higher on the page, where these two skies are lightest. */
+:is([data-scene="ulysses"], [data-scene="keelmen"]) main {
+  top: calc(var(--bar) - 1rem); padding-top: 1.25rem;
+  --fade: 1rem;
+}
 
 article { width: min(100%, 31rem); }
 :is([data-scene="ulysses"], [data-scene="keelmen"]) article { margin-left: auto; }
@@ -111,6 +120,7 @@ html:not(.js) :is(.look, #close) { display: none; }
 @media (max-width: 720px) {
   :root { --bar: 4.5rem; }
   main { padding-top: 1.75rem; }
+  :is([data-scene="ulysses"], [data-scene="keelmen"]) main { top: calc(var(--bar) - .5rem); padding-top: .75rem; --fade: .75rem; }
   #credit { font-size: .8125rem; line-height: 1.3; }
 }
 

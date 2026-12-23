@@ -17,7 +17,7 @@ To run it locally: `python3 -m http.server`, then open http://localhost:8000.
 
 **Font.** `fonts/` holds the NoLoopK build of [Fantasque Sans Mono](https://github.com/belluzj/fantasque-sans) 1.8.0, which is stylistic set 1 built in.
 
-**Text.** The painting is never blurred. The shader shifts only the paint touching the letters, and only where its tone would swallow them. `HALO` and `SOFT` in `js/light.js` set how far that reaches.
+**Text.** The painting is never blurred. The shader shifts only the paint touching the letters, and only where its tone would swallow them. `tone` and `halo` in `PAINTINGS` set how much and how far, for each painting.
 
 **Beam.** It follows the cursor. The block that starts "Light thrown from the source" in `js/light.js` sets how wide it opens and how it dims with distance.
 

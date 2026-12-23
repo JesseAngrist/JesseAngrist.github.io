@@ -8,13 +8,16 @@
   // at:   where on screen the source should sit, if the crop leaves room
   // glow: colour of the light
   // mist: the tint used to lift the painting behind dark text
+  // tone: how bright paint must be behind text, how much of its own colour to
+  //       keep when lifting it, and how strongly to lift
+  // halo: how far the lift reaches around a letter, then fades, in CSS pixels
   // dark: true when the text is dark, so the painting is lifted behind it
   // narrow: what changes on a phone, whose crop cannot hold both moon and fires
   // foot: the same, for the icons at the bottom
   const PAINTINGS = {
-    ulysses:            { file: "ulysses.jpg",            sun: [.785, .741], at: [.74, .74], glow: [1, .87, .54], mist: [1, .92, .74],  dark: true,  foot: false },
-    sonzondergang:      { file: "sonzondergang.jpg",      sun: [.4775, .575], at: [.5, .5],  glow: [1, .84, .46], mist: [1, .92, .74],  dark: true,  foot: true },
-    keelmen:            { file: "keelmen.jpg",            sun: [.359, .367], at: [.36, .36],  glow: [.86, .94, 1],  mist: [.82, .92, 1],  dark: true,  foot: false,
+    ulysses:            { file: "ulysses.jpg",            sun: [.785, .741], at: [.74, .74], glow: [1, .87, .54], tone: [.225, .6, 1], halo: [3, 5], mist: [1, .92, .74],  dark: true,  foot: false },
+    sonzondergang:      { file: "sonzondergang.jpg",      sun: [.4775, .575], at: [.5, .5],  glow: [1, .84, .46], tone: [.28, 0, .94], halo: [5, 9], mist: [1, .92, .74],  dark: true,  foot: true },
+    keelmen:            { file: "keelmen.jpg",            sun: [.359, .367], at: [.36, .36],  glow: [.86, .94, 1],  tone: [.225, .6, 1], halo: [3, 5], mist: [.82, .92, 1],  dark: true,  foot: false,
                           narrow: { sun: [.885, .655], at: [.64, .655], glow: [1, .72, .46] } },
   };
   const TRAVEL = 2000, DAWN = 1900, FADE = 900, LOOK = 1100;   // milliseconds
@@ -41,7 +44,7 @@
   uniform sampler2D texA, texB, mask;
   uniform vec2 res, lightA, lightB, sunA, sunB, perPxA, perPxB, aim;
   uniform float lodA, lodB, blurA, blurB, front, flare, plain;
-  uniform vec3 glow, mist;
+  uniform vec3 glow, mist, tone;
   uniform float veil, lift, footLift, beam, look;
 
   float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -113,9 +116,7 @@
     shaft *= .42*min(1.5, unit*.105/wide);
     vec2 q = p - aim;
     float spot = exp(-1.5*dot(q, q)/(pool*pool))*.2*min(1.6, pow(unit*.105/pool, 2.));
-    float shine = (shaft + spot)*beam*(1. - .6*behind*(1. - raise));
-    vec2 rim = max(abs(sunB + dB*perPxB - .5) - .5, 0.);
-    shine *= 1. - look*step(.0001, rim.x + rim.y);     // none on the wall
+    float shine = .35*(shaft + spot)*beam*(1. - look)*(1. - .6*behind*(1. - raise));
 
     // It lights the paint, so dark strokes stay dark and the picture shows through.
     vec3 lin = pow(c, vec3(2.2));
@@ -131,7 +132,8 @@
     vec3 low = deep/max(dot(deep, vec3(.2126, .7152, .0722)), .0001)*lum*.165/(lum + .13);
     low = mix(lin, low, smoothstep(.02, .09, lum));
     vec3 pale = pow(mist, vec3(2.2));
-    vec3 high = mix(lin, pale, max(.28 - lum, 0.)/.54*.94);
+    pale = mix(pale, min(lin*.82/max(lum, .02), 1.2), tone.y);
+    vec3 high = mix(lin, pale, max(tone.x - lum, 0.)/(.82 - tone.x)*tone.z);
     lin = mix(lin, mix(low, high, raise), behind);
     c = pow(lin, vec3(1./2.2));
     color = vec4(c + (jit - .5)/255., 1.);
@@ -210,21 +212,20 @@
 
   // A picture of the words themselves, thickened and softened a little. The
   // shader uses it to adjust only the paint that touches the letters.
-  const HALO = 5, SOFT = 9;                 // CSS pixels: reach around a letter, then fade
   const pad = document.createElement("canvas"), pen = pad.getContext("2d");
   const maskTex = gl.createTexture();
   const range = document.createRange();
   let stale = true;
   function drawMask(W, H) {
     stale = false;
-    const k = .5, far = 9999;
+    const k = .5, far = 9999, [reach, fade] = PAINTINGS[document.body.dataset.scene].halo;
     pad.width = Math.ceil(W * k); pad.height = Math.ceil(H * k);
     pen.fillStyle = "#000"; pen.fillRect(0, 0, pad.width, pad.height);
     pen.globalCompositeOperation = "lighter";
     pen.scale(k, k);
     // Only the shadows land on the canvas; the shapes themselves are far off it.
-    pen.shadowBlur = SOFT * 2 * k; pen.shadowOffsetX = far * k;
-    pen.lineWidth = HALO * 2; pen.lineJoin = "round";
+    pen.shadowBlur = fade * 2 * k; pen.shadowOffsetX = far * k;
+    pen.lineWidth = reach * 2; pen.lineJoin = "round";
     const port = main.getBoundingClientRect();
     const disc = (x, y, radius) => { pen.beginPath(); pen.arc(x - far, y, radius, 0, 7); pen.fill(); };
     const lines = (root, color, clip) => {
@@ -245,13 +246,13 @@
       }
       for (const icon of root.querySelectorAll("svg")) {
         const r = icon.getBoundingClientRect();
-        if (seen(r)) disc(r.left + r.width / 2, r.top + r.height / 2, r.width * .5 + HALO);
+        if (seen(r)) disc(r.left + r.width / 2, r.top + r.height / 2, r.width * .5 + reach + 4);
       }
     };
     lines(main, "#f00", true);
     lines(nav, "#0f0");
     const here = nav.querySelector("[aria-current]").getBoundingClientRect();
-    disc(here.left + here.width / 2, here.bottom - 3, 4 + HALO);     // the dot under the current page
+    disc(here.left + here.width / 2, here.bottom - 3, 4 + reach);     // the dot under the current page
     lines(links, "#00f");
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, maskTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pad);
@@ -297,7 +298,7 @@
     u("front", quiet ? step(0, 1, t) : trip ? 3.6 * Math.pow(step(.1, .95, t), 1.3) : 9);
     u("flare", quiet ? 0 : Math.sin(Math.PI * Math.pow(t, .8)));
     const blend = (key) => seen(to.art)[key].map((v, i) => mix(seen(from.art)[key][i], v, t));
-    u("glow", ...blend("glow")); u("mist", ...blend("mist"));
+    u("glow", ...blend("glow")); u("mist", ...blend("mist")); u("tone", ...blend("tone"));
 
     if (stale) drawMask(cssW, cssH);
     const wantVeil = main.classList.contains("away") ? 0 : 1;
