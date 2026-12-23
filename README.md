@@ -7,7 +7,7 @@ Three pages, three paintings, one light. Plain HTML, CSS and JavaScript with no 
 | about | `index.html` | Turner, *Ulysses Deriding Polyphemus* |
 | about / now | `now/index.html` | the same, closer to the sun |
 | writing | `writing/index.html` | Mesdag, *Zonsondergang* |
-| work | `work/index.html` | *Blast Furnace* |
+| work | `work/index.html` | Sedukhin, *Symphony to the Sixth Blast Furnace* |
 
 To run it locally: `python3 -m http.server`, then open http://localhost:8000.
 

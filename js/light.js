@@ -9,7 +9,7 @@
   // glow: colour of the light
   // dark: true when the text is dark, so the painting is lifted behind it
   const PAINTINGS = {
-    ulysses:            { file: "ulysses.jpg",            sun: [.783, .742], at: [.74, .74], glow: [1, .91, .62],  dark: true },
+    ulysses:            { file: "ulysses.jpg",            sun: [.785, .741], at: [.74, .74], glow: [1, .91, .62],  dark: true },
     sonzondergang:      { file: "sonzondergang.jpg",      sun: [.4775, .575], at: [.5, .5], glow: [1, .93, .66],  dark: true },
     "sonzondergang-cool": { file: "sonzondergang-cool.jpg", sun: [.4775, .575], at: [.5, .5], glow: [1, .93, .66], dark: true },
     blastfurnace:       { file: "blastfurnace.jpg",       sun: [.497, .222], at: [.5, .33],  glow: [1, .74, .36],  dark: false },
