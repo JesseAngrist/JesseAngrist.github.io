@@ -1,0 +1,102 @@
+/* The NoLoopK build of Fantasque Sans Mono has stylistic set 1 baked in, so the
+   plain k shows even where a browser ignores OpenType features. */
+@font-face { font-family: "Fantasque Sans Mono"; font-weight: 400; font-display: swap;
+  src: url("../fonts/FantasqueSansMono-Regular.woff2") format("woff2"), url("../fonts/FantasqueSansMono-Regular.woff") format("woff"); }
+@font-face { font-family: "Fantasque Sans Mono"; font-weight: 700; font-display: swap;
+  src: url("../fonts/FantasqueSansMono-Bold.woff2") format("woff2"), url("../fonts/FantasqueSansMono-Bold.woff") format("woff"); }
+@font-face { font-family: "Fantasque Sans Mono"; font-style: italic; font-display: swap;
+  src: url("../fonts/FantasqueSansMono-Italic.woff2") format("woff2"), url("../fonts/FantasqueSansMono-Italic.woff") format("woff"); }
+
+:root {
+  --dark: #24130a;
+  --light: #fff3dc;
+  --gutter: clamp(1.25rem, 6vw, 7rem);
+  --bar: 5.5rem;
+}
+
+* { box-sizing: border-box; }
+
+html { height: 100%; background: #1b130d; -webkit-text-size-adjust: 100%; }
+
+body {
+  --ink: var(--dark);
+  height: 100%; margin: 0; overflow: hidden;
+  color: var(--ink);
+  /* Fantasque grew out of Inconsolata and Monaco, so those come next. */
+  font: 1.0625rem/1.6 "Fantasque Sans Mono", Inconsolata, Monaco, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  font-feature-settings: "ss01";
+  transition: color .5s;
+}
+body[data-scene="blastfurnace"] { --ink: var(--light); }
+
+#light { position: fixed; inset: 0; width: 100%; height: 100%; display: none; }
+.js #light { display: block; }
+
+a { color: inherit; text-underline-offset: .25em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; border-radius: 2px; }
+h1:focus { outline: none; }
+
+/* The three words sit along the top edge like hours on a sundial. */
+nav {
+  position: fixed; z-index: 2; inset: 0 0 auto; height: var(--bar);
+  padding: 0 calc(var(--gutter) - .75rem);
+  display: flex; justify-content: space-between; align-items: center;
+}
+nav a {
+  position: relative; padding: .6rem .75rem;
+  font-size: clamp(1.3rem, 1rem + .9vw, 1.75rem); line-height: 1.2;
+  text-decoration: none; color: var(--ink);
+  transition: color .6s .3s;   /* turns as the light passes */
+}
+nav a::after {
+  content: ""; position: absolute; left: 50%; bottom: -.05rem;
+  width: .5rem; height: .5rem; margin-left: -.25rem; border-radius: 50%;
+  background: currentColor; transform: scale(0); transition: transform .5s;
+}
+nav a:hover::after { transform: scale(.55); }
+nav a[aria-current]::after { transform: scale(1); }
+
+main {
+  position: fixed; inset: var(--bar) 0 0; overflow-y: auto;
+  padding: 2.5rem var(--gutter) 4rem;
+  -webkit-mask-image: linear-gradient(transparent, #000 1.75rem, #000 calc(100% - 2rem), transparent);
+  mask-image: linear-gradient(transparent, #000 1.75rem, #000 calc(100% - 2rem), transparent);
+  transition: opacity .45s;
+}
+.js main.away { opacity: 0; }
+
+article { width: min(100%, 31rem); }
+[data-scene="ulysses"] article { margin-left: auto; }
+
+h1 { margin: 0 0 1rem; font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem); line-height: 1.1; text-wrap: balance; }
+p { margin: 0 0 1rem; text-wrap: pretty; }
+ul { list-style: none; margin: 0 0 1rem; padding: 0; }
+li { margin-bottom: 1rem; }
+li a, li strong { font-weight: 700; }
+li span { display: block; }
+small { display: block; margin-top: 2rem; font-size: .875rem; line-height: 1.5; }
+
+fieldset { margin: 2rem 0 0; padding: 0; border: 0; }
+legend { padding: 0; margin-bottom: .25rem; }
+fieldset label { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; margin-right: 1.5rem; cursor: pointer; }
+input[type="radio"] { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--ink); }
+html:not(.js) fieldset { display: none; }
+
+@media (max-width: 720px) {
+  :root { --bar: 4.5rem; }
+  main { padding-top: 1.75rem; }
+  /* The furnace's light is high on the canvas, so its words start beneath it. */
+  [data-scene="blastfurnace"] main { padding-top: 38vh; }
+}
+
+/* Without scripts or WebGL2 the paintings are plain backgrounds. */
+html:not(.js) body { background: center / cover no-repeat fixed; }
+html:not(.js) [data-scene="ulysses"] { background-image: url("../paintings/ulysses.jpg"); background-position: 78% 50%; }
+html:not(.js) [data-scene="sonzondergang"] { background-image: url("../paintings/sonzondergang.jpg"); }
+html:not(.js) [data-scene="blastfurnace"] { background-image: url("../paintings/blastfurnace.jpg"); background-position: 50% 0; }
+html:not(.js) :is(nav, article) { background: rgb(255 240 208 / .8); }
+html:not(.js) [data-scene="blastfurnace"] :is(nav, article) { background: rgb(28 16 10 / .85); }
+html:not(.js) article { padding: 1.5rem; }
+
+@media (prefers-reduced-motion: reduce) { *, *::after { transition-duration: .01s !important; } }
