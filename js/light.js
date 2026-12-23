@@ -7,13 +7,15 @@
   // sun:  the light source, as a fraction of the painting's width and height
   // at:   where on screen the source should sit, if the crop leaves room
   // glow: colour of the light
+  // mist: the tint used to lift the painting behind dark text
   // dark: true when the text is dark, so the painting is lifted behind it
+  // narrow: what changes on a phone, whose crop cannot hold both moon and fires
   // foot: the same, for the icons at the bottom
-  // whole: a different file to show when the whole canvas is on view
   const PAINTINGS = {
-    ulysses:            { file: "ulysses.jpg",            sun: [.785, .741], at: [.74, .74], glow: [1, .87, .54],  dark: true,  foot: false },
-    sonzondergang:      { file: "sonzondergang-cool.jpg", whole: "sonzondergang.jpg", sun: [.4775, .575], at: [.5, .5],  glow: [1, .84, .46],  dark: true,  foot: true },
-    blastfurnace:       { file: "blastfurnace.jpg",       sun: [.497, .216], at: [.5, .33],  glow: [1, .74, .36],  dark: false, foot: false },
+    ulysses:            { file: "ulysses.jpg",            sun: [.785, .741], at: [.74, .74], glow: [1, .87, .54], mist: [1, .92, .74],  dark: true,  foot: false },
+    sonzondergang:      { file: "sonzondergang.jpg",      sun: [.4775, .575], at: [.5, .5],  glow: [1, .84, .46], mist: [1, .92, .74],  dark: true,  foot: true },
+    keelmen:            { file: "keelmen.jpg",            sun: [.359, .367], at: [.36, .36],  glow: [.86, .94, 1],  mist: [.82, .92, 1],  dark: true,  foot: false,
+                          narrow: { sun: [.885, .655], at: [.64, .655], glow: [1, .72, .46] } },
   };
   const TRAVEL = 2000, DAWN = 1900, FADE = 900, LOOK = 1100;   // milliseconds
 
@@ -36,10 +38,10 @@
   const FRAG = `#version 300 es
   precision highp float;
   out vec4 color;
-  uniform sampler2D texA, texB, wholeA, wholeB, mask;
+  uniform sampler2D texA, texB, mask;
   uniform vec2 res, lightA, lightB, sunA, sunB, perPxA, perPxB, aim;
   uniform float lodA, lodB, blurA, blurB, front, flare, plain;
-  uniform vec3 glow;
+  uniform vec3 glow, mist;
   uniform float veil, lift, footLift, beam, look;
 
   float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -53,7 +55,7 @@
   // The painting seen from its light source, streaked along the line back to it.
   // Past its edge the painting continues in mirror image, or, when the whole
   // canvas is on show, gives way to a dark wall that catches a little colour.
-  vec3 paint(sampler2D t, sampler2D whole, vec2 d, vec2 sun, vec2 perPx, float lod, float streak, float jit){
+  vec3 paint(sampler2D t, vec2 d, vec2 sun, vec2 perPx, float lod, float streak, float jit){
     vec2 at = sun + d*perPx;
     vec3 c;
     if (streak < .002) c = textureLod(t, mirror(at), lod).rgb;
@@ -61,13 +63,11 @@
       vec3 sum = vec3(0.); float total = 0.;
       for (int i = 0; i < 22; i++) {
         float k = (float(i) + jit) / 22., w = 1. - .6*k;
-        vec2 q = mirror(sun + d*(1. - streak*k)*perPx);
-        sum += w*(look < .5 ? textureLod(t, q, lod).rgb : textureLod(whole, q, lod).rgb); total += w;
+        sum += w*textureLod(t, mirror(sun + d*(1. - streak*k)*perPx), lod).rgb; total += w;
       }
       c = sum/total;
     }
     if (look < .001) return c;
-    if (streak < .002) c = mix(c, textureLod(whole, mirror(at), lod).rgb, look);
     vec2 past = max(abs(at - .5) - .5, 0.)/perPx;
     vec3 wall = vec3(.055, .042, .034) + .1*textureLod(t, clamp(at, 0., 1.), 6.5).rgb*exp(-length(past)*look/(.12*res.y));
     return mix(c, wall, look*smoothstep(0., 1.5, length(past)));
@@ -78,9 +78,9 @@
     float jit = hash(p*.731);
 
     // How strongly this pixel sits behind text: red for the page, green for the
-    // navigation, blue for the icons, all drawn line by line from where they really are.
+    // navigation, blue for the icons, all drawn from where they really are.
     vec3 m = texture(mask, p/res).rgb;
-    float behind = max(smoothstep(0., .55, m.r)*veil, smoothstep(0., .55, max(m.g, m.b)))*(1. - look);
+    float behind = max(smoothstep(0., .5, m.r)*veil, smoothstep(0., .5, max(m.g, m.b)))*(1. - look);
     float raise = m.b > .001 ? footLift : lift;
 
     vec2 dA = p - lightA, dB = p - lightB;
@@ -94,8 +94,8 @@
     open = mix(open, front, plain);
 
     vec3 c = vec3(0.);
-    if (open < .999) c = paint(texA, wholeA, dA, sunA, perPxA, lodA, blurA, jit);
-    if (open > .001) c = mix(c, paint(texB, wholeB, dB, sunB, perPxB, lodB, blurB, jit), open);
+    if (open < .999) c = paint(texA, dA, sunA, perPxA, lodA, blurA, jit);
+    if (open > .001) c = mix(c, paint(texB, dB, sunB, perPxB, lodB, blurB, jit), open);
 
     float burst = flare*(exp(-r*5.)*.85 + exp(-r*1.7)*smoothstep(.35, .75, ray)*.75);
 
@@ -126,10 +126,12 @@
 
     // Behind text only the tones that would swallow the words are moved.
     float lum = dot(lin, vec3(.2126, .7152, .0722));
-    vec3 low = lin*.13/(lum + .08);
+    // Shade by deepening the paint's own colour, the way a glaze would.
+    vec3 deep = pow(lin, vec3(1.3));
+    vec3 low = deep/max(dot(deep, vec3(.2126, .7152, .0722)), .0001)*lum*.165/(lum + .13);
     low = mix(lin, low, smoothstep(.02, .09, lum));
-    vec3 pale = pow(vec3(1., .915, .74), vec3(2.2));
-    vec3 high = mix(lin, pale, clamp((.36 - lum)/(.82 - lum), 0., 1.)*.94);
+    vec3 pale = pow(mist, vec3(2.2));
+    vec3 high = mix(lin, pale, max(.28 - lum, 0.)/.54*.94);
     lin = mix(lin, mix(low, high, raise), behind);
     c = pow(lin, vec3(1./2.2));
     color = vec4(c + (jit - .5)/255., 1.);
@@ -152,8 +154,6 @@
   gl.uniform1i(gl.getUniformLocation(program, "texA"), 0);
   gl.uniform1i(gl.getUniformLocation(program, "texB"), 1);
   gl.uniform1i(gl.getUniformLocation(program, "mask"), 2);
-  gl.uniform1i(gl.getUniformLocation(program, "wholeA"), 3);
-  gl.uniform1i(gl.getUniformLocation(program, "wholeB"), 4);
 
   // -------------------------------------------------------------- textures
 
@@ -168,20 +168,13 @@
     return t;
   }
 
-  async function picture(file) {
-    const img = new Image();
-    img.src = new URL("paintings/" + file, ROOT);
-    await img.decode();
-    return img;
-  }
-
   const loading = {};
   function load(name) {
     return loading[name] ??= (async () => {
-      const { file, whole } = PAINTINGS[name];
-      const [img, other] = await Promise.all([picture(file), whole && picture(whole)]);
-      const tex = texture(img);
-      return { ...PAINTINGS[name], name, tex, whole: other ? texture(other) : tex, w: img.naturalWidth, h: img.naturalHeight };
+      const img = new Image();
+      img.src = new URL("paintings/" + PAINTINGS[name].file, ROOT);
+      await img.decode();
+      return { ...PAINTINGS[name], name, tex: texture(img), w: img.naturalWidth, h: img.naturalHeight };
     })().catch((e) => { delete loading[name]; throw e; });
   }
 
@@ -201,7 +194,9 @@
 
   // Cover the window with the painting, sliding the crop to favour the light.
   // As look goes to 1, pull back until the whole canvas fits.
-  function frame({ art, zoom }, W, H, open) {
+  const seen = (art) => art.narrow && innerWidth < innerHeight * .8 ? { ...art, ...art.narrow } : art;
+  function frame({ art: whole, zoom }, W, H, open) {
+    const art = seen(whole);
     const s = Math.max(W / art.w, H / art.h) * 1.015;   // trims the frame edges in the photos
     const place = (size, view, sun, at) => clamp(at * view - sun * size, view - size, 0) + sun * size;
     const x = place(art.w * s, W, art.sun[0], art.at[0]), y = place(art.h * s, H, art.sun[1], art.at[1]);
@@ -213,35 +208,51 @@
     };
   }
 
-  // A small picture of where the lines of text are, with soft edges. The shader
-  // uses it to adjust the painting only right behind the words.
+  // A picture of the words themselves, thickened and softened a little. The
+  // shader uses it to adjust only the paint that touches the letters.
+  const HALO = 5, SOFT = 9;                 // CSS pixels: reach around a letter, then fade
   const pad = document.createElement("canvas"), pen = pad.getContext("2d");
   const maskTex = gl.createTexture();
   const range = document.createRange();
   let stale = true;
   function drawMask(W, H) {
     stale = false;
-    pad.width = Math.ceil(W / 4); pad.height = Math.ceil(H / 4);
+    const k = .5, far = 9999;
+    pad.width = Math.ceil(W * k); pad.height = Math.ceil(H * k);
     pen.fillStyle = "#000"; pen.fillRect(0, 0, pad.width, pad.height);
     pen.globalCompositeOperation = "lighter";
+    pen.scale(k, k);
+    // Only the shadows land on the canvas; the shapes themselves are far off it.
+    pen.shadowBlur = SOFT * 2 * k; pen.shadowOffsetX = far * k;
+    pen.lineWidth = HALO * 2; pen.lineJoin = "round";
     const port = main.getBoundingClientRect();
-    const behind = (r, inside) => {
-      const top = inside ? Math.max(r.top, port.top + 8) : r.top, end = inside ? Math.min(r.bottom, port.bottom - 8) : r.bottom;
-      if (end > top) pen.fillRect((r.left - 12) / 4 - 9999, (top - 4) / 4, (r.width + 24) / 4, (end - top + 8) / 4);
-    };
-    const lines = (root, color, inside) => {
-      // Only the shadows land on the canvas; the boxes themselves are far off it.
-      pen.fillStyle = pen.shadowColor = color; pen.shadowBlur = 6; pen.shadowOffsetX = 9999;
+    const disc = (x, y, radius) => { pen.beginPath(); pen.arc(x - far, y, radius, 0, 7); pen.fill(); };
+    const lines = (root, color, clip) => {
+      const seen = (r) => !clip || (r.bottom > port.top && r.top < port.bottom);
+      pen.strokeStyle = pen.fillStyle = pen.shadowColor = color;
       const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       while (walk.nextNode()) {
-        if (!walk.currentNode.data.trim()) continue;
-        range.selectNodeContents(walk.currentNode);
-        for (const r of range.getClientRects()) behind(r, inside);
+        const node = walk.currentNode;
+        if (!node.data.trim()) continue;
+        const css = getComputedStyle(node.parentElement);
+        pen.font = `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+        const rise = pen.measureText("x").fontBoundingBoxAscent;
+        for (const word of node.data.matchAll(/\S+/g)) {
+          range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length);
+          const r = range.getBoundingClientRect();
+          if (seen(r)) pen.strokeText(word[0], r.left - far, r.top + rise);
+        }
       }
-      for (const icon of root.querySelectorAll("svg")) behind(icon.getBoundingClientRect(), inside);
+      for (const icon of root.querySelectorAll("svg")) {
+        const r = icon.getBoundingClientRect();
+        if (seen(r)) disc(r.left + r.width / 2, r.top + r.height / 2, r.width * .5 + HALO);
+      }
     };
     lines(main, "#f00", true);
-    lines(nav, "#0f0"); lines(links, "#00f");
+    lines(nav, "#0f0");
+    const here = nav.querySelector("[aria-current]").getBoundingClientRect();
+    disc(here.left + here.width / 2, here.bottom - 3, 4 + HALO);     // the dot under the current page
+    lines(links, "#00f");
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, maskTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pad);
     for (const [k, v] of [["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"], ["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"]])
@@ -277,7 +288,7 @@
 
     u("res", W, H); u("look", open);
     u("lightA", ...lightA); u("lightB", ...lightB);
-    u("sunA", ...from.art.sun); u("sunB", ...to.art.sun);
+    u("sunA", ...seen(from.art).sun); u("sunB", ...seen(to.art).sun);
     u("perPxA", 1 / (from.art.w * scaleA), 1 / (from.art.h * scaleA));
     u("perPxB", 1 / (to.art.w * scaleB), 1 / (to.art.h * scaleB));
     u("lodA", Math.max(0, -Math.log2(scaleA))); u("lodB", Math.max(0, -Math.log2(scaleB)));
@@ -285,7 +296,8 @@
     u("plain", quiet ? 1 : 0);
     u("front", quiet ? step(0, 1, t) : trip ? 3.6 * Math.pow(step(.1, .95, t), 1.3) : 9);
     u("flare", quiet ? 0 : Math.sin(Math.PI * Math.pow(t, .8)));
-    u("glow", ...to.art.glow.map((g, i) => mix(from.art.glow[i], g, t)));
+    const blend = (key) => seen(to.art)[key].map((v, i) => mix(seen(from.art)[key][i], v, t));
+    u("glow", ...blend("glow")); u("mist", ...blend("mist"));
 
     if (stale) drawMask(cssW, cssH);
     const wantVeil = main.classList.contains("away") ? 0 : 1;
@@ -305,8 +317,6 @@
 
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, from.art.tex);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, to.art.tex);
-    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, from.art.whole);
-    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, to.art.whole);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     if (trip) {
@@ -420,14 +430,13 @@
   // First visit: the light comes up out of the dark.
   wire();
   load(document.body.dataset.scene).then(async (art) => {
-    const dusk = texture(new ImageData(new Uint8ClampedArray([27, 19, 13, 255]), 1, 1));
-    const night = { ...art, tex: dusk, whole: dusk };
+    const night = { ...art, tex: texture(new ImageData(new Uint8ClampedArray([27, 19, 13, 255]), 1, 1)) };
     const zoom = zoomOf(document);
     busy = true;
     await travel({ art, zoom }, { from: { art: night, zoom }, length: calm.matches ? FADE : DAWN, dawn: true });
     busy = false;
     if (next) { const n = next; next = null; visit(...n); }
     // Fetch the other paintings now so the first click does not wait.
-    for (const name of ["ulysses", "sonzondergang", "blastfurnace"]) load(name).catch(() => {});
+    for (const name of ["ulysses", "sonzondergang", "keelmen"]) load(name).catch(() => {});
   }).catch(() => { html.classList.remove("js"); main.classList.remove("away"); });
 })();
