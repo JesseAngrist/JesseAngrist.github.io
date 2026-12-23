@@ -123,7 +123,7 @@
 
     // Behind text only the tones that would swallow the words are moved.
     float lum = dot(lin, vec3(.2126, .7152, .0722));
-    vec3 low = lin*.098/(lum + .065);
+    vec3 low = lin*.13/(lum + .08);
     low = mix(lin, low, smoothstep(.02, .09, lum));
     vec3 pale = pow(vec3(1., .915, .74), vec3(2.2));
     vec3 high = mix(lin, pale, clamp((.36 - lum)/(.82 - lum), 0., 1.)*.94);
