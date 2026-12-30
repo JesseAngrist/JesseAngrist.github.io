@@ -36,25 +36,39 @@ a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 5px; border-radius: 2px; }
 h1:focus { outline: none; }
 
-/* The three words sit along the top edge like hours on a sundial. */
+/* The pages sit along the path of the sun. js/nav.js bends the row into an arc. */
 nav {
   position: fixed; z-index: 2; inset: 0 0 auto; height: var(--bar);
   padding: 0 calc(var(--gutter) - .75rem);
-  display: flex; justify-content: space-between; align-items: center;
+  display: flex; align-items: flex-start; gap: clamp(0rem, .6vw, .75rem);
+  overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain;
+}
+nav::-webkit-scrollbar { display: none; }
+nav.turns {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 3.5rem, #000 calc(100% - 3.5rem), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 3.5rem, #000 calc(100% - 3.5rem), transparent);
 }
 nav a {
-  position: relative; padding: .6rem .75rem;
-  font-size: clamp(1.3rem, 1rem + .9vw, 1.75rem); line-height: 1.2;
+  flex: none; padding: .7rem .75rem .5rem; white-space: nowrap;
+  font-size: clamp(1.2rem, 1rem + .7vw, 1.6rem); line-height: 1.2;
   text-decoration: none; color: var(--ink);
   transition: color .6s .3s;   /* turns as the light passes */
 }
-nav a::after {
-  content: ""; position: absolute; left: 50%; bottom: -.05rem;
-  width: .5rem; height: .5rem; margin-left: -.25rem; border-radius: 50%;
-  background: currentColor; transform: scale(0); transition: transform .5s;
-}
-nav a:hover::after { transform: scale(.55); }
-nav a[aria-current]::after { transform: scale(1); }
+nav a:not(.under) { margin-left: auto; }
+nav a:first-child { margin-left: 0; }
+nav a.under { font-size: clamp(1rem, .85rem + .45vw, 1.25rem); padding-inline: .5rem; }
+nav.many a { font-size: 1.125rem; padding-inline: .6rem; }
+nav.many a.under { font-size: .95rem; padding-inline: .4rem; }
+
+#arc { position: fixed; z-index: 1; inset: 0 0 auto; width: 100%; height: 120px; overflow: visible; pointer-events: none; color: var(--ink); }
+#arc-line, #arc-marks { fill: none; stroke: currentColor; stroke-width: 1.25; opacity: .6; }
+#arc-ring { r: 0; fill: none; stroke: currentColor; stroke-width: 1.5; transition: r .3s; }
+#arc-ring.on { r: 6px; }
+#arc-disc { r: 7.5px; fill: var(--sun); stroke: currentColor; stroke-width: 1.5; transition: fill 1.4s; }
+#arc-halo { r: 15px; fill: var(--sun); opacity: .4; transition: fill 1.4s; }
+[data-scene="ulysses"] { --sun: #ffd873; }
+[data-scene="sonzondergang"] { --sun: #ffe45c; }
+[data-scene="keelmen"] { --sun: #fbfdff; }
 
 main {
   position: fixed; inset: var(--bar) 0 4.5rem; overflow-y: auto;
@@ -78,10 +92,17 @@ article { width: min(100%, 31rem); }
 
 h1 { margin: 0 0 1rem; font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem); line-height: 1.1; text-wrap: balance; }
 p { margin: 0 0 1rem; text-wrap: pretty; }
-ul { list-style: none; margin: 0 0 1rem; padding: 0; }
-li { margin-bottom: 1rem; }
-li a, li strong { font-weight: 700; }
-li span { display: block; }
+/* An entry in a list of writing or work: a "##" line with a line or two under it. */
+h2 { margin: 0; font-size: 1em; line-height: inherit; }
+h3 { margin: 1.5rem 0 .25rem; font-size: 1em; font-style: italic; font-weight: 400; }
+article :is(ul, ol) { margin: 0 0 1rem; padding-left: 1.5rem; }
+article li { margin-bottom: .25rem; }
+blockquote { margin: 0 0 1rem 1.5rem; font-style: italic; }
+hr { width: 4rem; margin: 1.5rem 0; border: 0; border-top: 1px solid; }
+article img { display: block; max-width: 100%; height: auto; }
+article :is(code, pre) { font: inherit; }
+article pre { margin: 0 0 1rem; overflow-x: auto; }
+article { overflow-wrap: break-word; }
 
 footer {
   position: fixed; z-index: 2; inset: auto 0 0; height: 4.5rem; padding: 0 var(--gutter);
@@ -112,10 +133,11 @@ header h1 { margin: 0; }
 .looking body[data-scene] { --ink: var(--light); }
 .looking #credit { opacity: 1; transition-delay: .6s; }
 .looking #light { cursor: zoom-out; }
-nav, main, #links { visibility: visible; transition: opacity .45s, visibility 0s; }
-.looking :is(nav, main, #links), html:not(.looking) #close { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
+nav, #arc, main, #links { visibility: visible; transition: opacity .45s, visibility 0s; }
+.looking :is(nav, #arc, main, #links), html:not(.looking) #close { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
 #close { transition: opacity .45s; }
 html:not(.js) :is(.look, #close) { display: none; }
+html:not(.js) nav a[aria-current] { font-weight: 700; }
 
 @media (max-width: 720px) {
   :root { --bar: 4.5rem; }
@@ -131,5 +153,6 @@ html:not(.js) [data-scene="sonzondergang"] { background-image: url("../paintings
 html:not(.js) [data-scene="keelmen"] { background-image: url("../paintings/keelmen.jpg"); background-position: 36% 30%; }
 html:not(.js) :is(nav, article, footer) { background: rgb(255 240 208 / .8); }
 html:not(.js) article { padding: 1.5rem; }
+html:not(.js) body[data-scene] #links .icon { color: var(--ink); }
 
 @media (prefers-reduced-motion: reduce) { *, *::after { transition-duration: .01s !important; } }

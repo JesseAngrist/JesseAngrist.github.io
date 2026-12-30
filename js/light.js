@@ -228,6 +228,21 @@
     pen.lineWidth = reach * 2; pen.lineJoin = "round";
     const port = main.getBoundingClientRect();
     const disc = (x, y, radius) => { pen.beginPath(); pen.arc(x - far, y, radius, 0, 7); pen.fill(); };
+    // The words in the top bar follow its arc, so theirs are drawn at an angle.
+    const along = (color) => {
+      pen.strokeStyle = pen.shadowColor = color;
+      for (const a of nav.querySelectorAll("a")) {
+        const css = getComputedStyle(a), r = a.getBoundingClientRect();
+        if (r.right < 0 || r.left > W) continue;
+        pen.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+        const m = pen.measureText(a.textContent);
+        pen.save();
+        pen.translate((r.left + r.right) / 2 - far, (r.top + r.bottom) / 2);
+        pen.rotate(parseFloat(a.style.rotate) || 0);
+        pen.strokeText(a.textContent, -m.width / 2, (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2);
+        pen.restore();
+      }
+    };
     const lines = (root, color, clip) => {
       const seen = (r) => !clip || (r.bottom > port.top && r.top < port.bottom);
       pen.strokeStyle = pen.fillStyle = pen.shadowColor = color;
@@ -250,9 +265,7 @@
       }
     };
     lines(main, "#f00", true);
-    lines(nav, "#0f0");
-    const here = nav.querySelector("[aria-current]").getBoundingClientRect();
-    disc(here.left + here.width / 2, here.bottom - 3, 4 + reach);     // the dot under the current page
+    along("#0f0");
     lines(links, "#00f");
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, maskTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pad);
@@ -387,7 +400,8 @@
   document.addEventListener("click", (e) => {
     const a = e.target.closest("a[href]");
     if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target) return;
-    if (a.origin !== location.origin || !a.hasAttribute("data-page")) return;
+    // The site's own pages end in a slash. Files and jumps within a page are left alone.
+    if (a.origin !== location.origin || !a.pathname.endsWith("/") || a.getAttribute("href").includes("#")) return;
     e.preventDefault();
     if (bare(a.href) !== here) visit(a.href, { push: true });
   });
@@ -396,7 +410,7 @@
   let here = bare(location.href);
   addEventListener("popstate", () => { if (bare(location.href) !== here) visit(location.href); });
 
-  // Left and right arrows step through the three paintings.
+  // Left and right arrows step through the pages.
   addEventListener("keydown", (e) => {
     const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!by || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.target.closest("input, textarea, select")) return;
@@ -409,6 +423,7 @@
   addEventListener("pointerdown", follow, { passive: true });
   html.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { pointer = null; redraw(); } });
   nav.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) { focus = e.target; redraw(); } });
+  nav.addEventListener("scroll", relayout, { passive: true });
   nav.addEventListener("focusout", () => { focus = null; redraw(); });
 
   // Step back to see the whole canvas. The arrows still walk between paintings.

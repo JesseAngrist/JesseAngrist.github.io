@@ -1,0 +1,8 @@
+title: Jesse Angrist
+permalink: pretty
+exclude: [README.md]
+defaults:
+  - scope: { path: "" }
+    values: { layout: page, painting: ulysses }
+kramdown:
+  auto_ids: false   # a heading called "Links" must not collide with the page's own ids
