@@ -9,6 +9,14 @@ shelves: true
 >
 > Visakan Veeraswamy, *Introspect*
 
+## Art
+
+### [Scene from Thanatopsis](#thanatopsis) *Asher Brown Durand*
+Placeholder for your commentary.
+
+### [Juan de Pareja](#juan-de-pareja) *Diego Velázquez*
+Placeholder for your commentary.
+
 ## Books
 
 ### Placeholder book *An author*
@@ -36,11 +44,3 @@ Placeholder for your commentary on the poem.
 Placeholder for your commentary.
 
 ### [Placeholder post without commentary](https://example.com) *A blog*
-
-## Paintings
-
-### [Scene from Thanatopsis](#thanatopsis) *Asher Brown Durand*
-Placeholder for your commentary.
-
-### [Juan de Pareja](#juan-de-pareja) *Diego Velázquez*
-Placeholder for your commentary.

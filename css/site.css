@@ -78,6 +78,7 @@ main {
   -webkit-mask-image: linear-gradient(transparent, #000 var(--fade, 1.75rem), #000 calc(100% - 2rem), transparent);
   mask-image: linear-gradient(transparent, #000 var(--fade, 1.75rem), #000 calc(100% - 2rem), transparent);
 }
+.js main { bottom: 1rem; }
 .js main.away { opacity: 0; }
 
 :is([data-scene="ulysses"], [data-scene="keelmen"], [data-scene="thanatopsis"]) {
@@ -125,17 +126,6 @@ footer {
 header { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
 header h1 { margin: 0; }
 
-#links { display: flex; gap: .5rem; margin-right: -.75rem; }
-#links .icon, #turn .icon { transition: color .6s .3s, border-color .3s; }
-:is([data-scene="ulysses"], [data-scene="keelmen"], [data-scene="thanatopsis"], [data-scene="juan-de-pareja"]) :is(#links, #turn) .icon { color: var(--light); }
-
-/* On a page with several paintings: back, hold, on. */
-#turn { display: flex; }
-body:not([data-art]) #turn { display: none; }
-#hold .go, #hold.held .hold { display: none; }
-#hold.held .go { display: inline; }
-.looking #links { position: absolute; right: var(--gutter); }
-.looking #turn { margin-right: 2.75rem; }
 
 /* Shelves: a row of names, then one line for each thing on the shelf. */
 [data-shelves] > blockquote { margin-left: 0; font-style: normal; }
@@ -159,7 +149,11 @@ body:not([data-art]) #turn { display: none; }
   content: ""; position: absolute; left: 0; top: .9rem; width: .7rem; height: .7rem;
   border: 1.5px solid; border-radius: 50%; transition: background .3s;
 }
-.shelf summary:hover::before, .shelf [open] > summary::before { background: var(--sun); }
+.shelf summary:hover::before, .shelf [open]:not(.art) > summary::before, .shelf .art.on > summary::before { background: var(--sun); }
+/* The painting on show has its own small eye. */
+.shelf .look { display: none; width: 2rem; height: 2rem; margin: -.5rem 0 -.5rem .25rem; vertical-align: middle; }
+.shelf .on .look { display: inline-grid; }
+.shelf .look .line { width: 1.3rem; height: 1.3rem; stroke-width: 1.9; }
 .shelf .out { padding: .25rem .5rem; font-weight: 400; text-decoration: none; }
 .notes { padding: .1rem 0 .5rem 1.5rem; }
 .notes > :last-child { margin-bottom: 0; }
@@ -173,10 +167,10 @@ body:not([data-art]) #turn { display: none; }
 .looking body[data-scene] { --ink: var(--light); }
 .looking #credit { opacity: 1; transition-delay: .6s; }
 .looking #light { cursor: zoom-out; }
-nav, #arc, main, #links { visibility: visible; transition: opacity .45s, visibility 0s; }
-.looking :is(nav, #arc, main, #links), html:not(.looking) #close { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
+nav, #arc, main { visibility: visible; transition: opacity .45s, visibility 0s; }
+.looking :is(nav, #arc, main), html:not(.looking) #close { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
 #close { transition: opacity .45s; }
-html:not(.js) :is(.look, #close, #turn) { display: none; }
+html:not(.js) :is(.look, #close) { display: none; }
 html:not(.js) nav a[aria-current] { font-weight: 700; }
 
 @media (max-width: 720px) {
@@ -187,8 +181,6 @@ html:not(.js) nav a[aria-current] { font-weight: 700; }
   /* On a tall screen the words keep below his face, and scroll there. */
   [data-scene="juan-de-pareja"] main { top: 43%; padding-top: 1rem; --fade: .75rem; }
   .shelf h3 em { margin-left: 0; }
-  [data-art] #credit { position: absolute; inset: auto var(--gutter) 100%; }
-  #turn { margin-right: auto; margin-left: -.75rem; }
 }
 
 /* Without scripts or WebGL2 the paintings are plain backgrounds. */
@@ -200,7 +192,5 @@ html:not(.js) [data-scene="thanatopsis"] { background-image: url("../paintings/t
 html:not(.js) [data-scene="juan-de-pareja"] { --ink: var(--dark); background-image: url("../paintings/juan-de-pareja.jpg"); background-position: 50% 20%; }
 html:not(.js) :is(nav, article, footer) { background: rgb(255 240 208 / .8); }
 html:not(.js) article { padding: 1.5rem; }
-html:not(.js) body[data-scene] #links .icon { color: var(--ink); }
 
-@media (prefers-reduced-motion: reduce) { #hold { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::after { transition-duration: .01s !important; } }

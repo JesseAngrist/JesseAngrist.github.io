@@ -13,14 +13,15 @@
   // halo: how far the lift reaches around a letter, then fades, in CSS pixels
   // dark: true when the text is dark, so the painting is lifted behind it
   // narrow: what changes on a phone, whose crop cannot hold both moon and fires
-  // foot: the same, for the icons at the bottom
+  // beam: false when nothing in the painting gives off light, so none follows
+  //       the cursor. The sun point still guides the transitions.
   const PAINTINGS = {
-    ulysses:            { file: "ulysses.jpg",            sun: [.785, .741], at: [.74, .74], glow: [1, .87, .54], tone: [.225, .6, 1], halo: [3, 5], mist: [1, .92, .74],  dark: true,  foot: false },
-    sonzondergang:      { file: "sonzondergang.jpg",      sun: [.4775, .575], at: [.5, .5],  glow: [1, .84, .46], tone: [.28, 0, .94], halo: [5, 9], mist: [1, .92, .74],  dark: true,  foot: true },
-    keelmen:            { file: "keelmen.jpg",            sun: [.359, .367], at: [.36, .36],  glow: [.86, .94, 1],  tone: [.225, .6, 1], halo: [3, 5], mist: [.82, .92, 1],  dark: true,  foot: false,
+    ulysses:            { file: "ulysses.jpg",            sun: [.785, .741], at: [.74, .74], glow: [1, .87, .54], tone: [.225, .6, 1], halo: [3, 5], mist: [1, .92, .74],  dark: true },
+    sonzondergang:      { file: "sonzondergang.jpg",      sun: [.4775, .575], at: [.5, .5],  glow: [1, .84, .46], tone: [.28, 0, .94], halo: [5, 9], mist: [1, .92, .74],  dark: true },
+    keelmen:            { file: "keelmen.jpg",            sun: [.359, .367], at: [.36, .36],  glow: [.86, .94, 1],  tone: [.225, .6, 1], halo: [3, 5], mist: [.82, .92, 1],  dark: true,
                           narrow: { sun: [.885, .655], at: [.64, .655], glow: [1, .72, .46] } },
-    thanatopsis:        { file: "thanatopsis.jpg",        sun: [.123, .478], at: [.12, .48],  glow: [1, .9, .6],    tone: [.225, .6, 1], halo: [3, 5], mist: [1, .92, .74],  dark: true,  foot: false },
-    "juan-de-pareja":   { file: "juan-de-pareja.jpg",     sun: [.45, .25],   at: [.45, .36],  glow: [1, .86, .7],   tone: [.225, .6, 1], halo: [3, 5], mist: [1, .92, .74],  dark: false, foot: false },
+    thanatopsis:        { file: "thanatopsis.jpg",        sun: [.123, .478], at: [.12, .48],  glow: [1, .9, .6],    tone: [.225, .6, 1], halo: [3, 5], mist: [1, .92, .74],  dark: true },
+    "juan-de-pareja":   { file: "juan-de-pareja.jpg",     sun: [.45, .25],   at: [.45, .36],  glow: [1, .86, .7],   tone: [.225, .6, 1], halo: [3, 5], mist: [1, .92, .74],  dark: false, beam: false },
   };
   const TRAVEL = 2000, DAWN = 1900, FADE = 900, LOOK = 1100;   // milliseconds
   // On a page with several paintings: how long each one stays, how still the
@@ -34,7 +35,7 @@
   html.classList.add("js");
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const nav = document.querySelector("nav");
-  const links = document.getElementById("links"), close = document.getElementById("close");
+  const close = document.getElementById("close");
   let main = document.querySelector("main");
   main.classList.add("away");
 
@@ -50,7 +51,7 @@
   uniform vec2 res, lightA, lightB, sunA, sunB, perPxA, perPxB, aim;
   uniform float lodA, lodB, blurA, blurB, front, flare, plain;
   uniform vec3 glow, mist, tone;
-  uniform float veil, lift, footLift, beam, look;
+  uniform float veil, lift, beam, look;
 
   float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float noise(vec2 p){
@@ -85,11 +86,10 @@
     vec2 p = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y);
     float jit = hash(p*.731);
 
-    // How strongly this pixel sits behind text: red for the page, green for the
-    // navigation, blue for the icons, all drawn from where they really are.
+    // How strongly this pixel sits behind text: red for the page and green
+    // for the navigation, both drawn from where they really are.
     vec3 m = texture(mask, p/res).rgb;
-    float behind = max(smoothstep(0., .5, m.r)*veil, smoothstep(0., .5, max(m.g, m.b)))*(1. - look);
-    float raise = m.b > .001 ? footLift : lift;
+    float behind = max(smoothstep(0., .5, m.r)*veil, smoothstep(0., .5, m.g))*(1. - look);
 
     vec2 dA = p - lightA, dB = p - lightB;
     float reach = length(max(lightB, res - lightB));
@@ -121,7 +121,7 @@
     shaft *= .42*min(1.5, unit*.105/wide);
     vec2 q = p - aim;
     float spot = exp(-1.5*dot(q, q)/(pool*pool))*.2*min(1.6, pow(unit*.105/pool, 2.));
-    float shine = .35*(shaft + spot)*beam*(1. - look)*(1. - .6*behind*(1. - raise));
+    float shine = .35*(shaft + spot)*beam*(1. - look)*(1. - .6*behind*(1. - lift));
 
     // It lights the paint, so dark strokes stay dark and the picture shows through.
     vec3 lin = pow(c, vec3(2.2));
@@ -139,7 +139,7 @@
     vec3 pale = pow(mist, vec3(2.2));
     pale = mix(pale, min(lin*.82/max(lum, .02), 1.2), tone.y);
     vec3 high = mix(lin, pale, max(tone.x - lum, 0.)/(.82 - tone.x)*tone.z);
-    lin = mix(lin, mix(low, high, raise), behind);
+    lin = mix(lin, mix(low, high, lift), behind);
     c = pow(lin, vec3(1./2.2));
     color = vec4(c + (jit - .5)/255., 1.);
   }`;
@@ -277,8 +277,6 @@
     };
     lines(main, "#f00", true);
     along("#0f0");
-    lines(links, "#00f");
-    lines(document.getElementById("turn"), "#00f");
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, maskTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pad);
     for (const [k, v] of [["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"], ["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"]])
@@ -330,7 +328,6 @@
     veil += clamp(wantVeil - veil, -dt / 450, dt / 450);
     u("veil", veil * veil * (3 - 2 * veil));
     u("lift", mix(+from.art.dark, +to.art.dark, step(.35, .65, t)));
-    u("footLift", mix(+from.art.foot, +to.art.foot, step(.35, .65, t)));
 
     // The light follows the cursor. Until there is one, it rests on the current word.
     const word = (focus || nav.querySelector("[aria-current]")).getBoundingClientRect();
@@ -339,7 +336,8 @@
     const ease = calm.matches ? 1 : 1 - Math.exp(-dt / 110);
     aim = aim.map((v, i) => v + (want[i] - v) * ease);
     u("aim", aim[0] * ratio, aim[1] * ratio);
-    u("beam", trip?.dawn ? step(.6, 1, t) : 1);
+    const shines = (art) => art.beam === false ? 0 : 1;
+    u("beam", trip?.dawn ? step(.6, 1, t) * shines(to.art) : mix(shines(from.art), shines(to.art), step(.2, .8, t)));
 
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, from.art.tex);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, to.art.tex);
@@ -377,7 +375,7 @@
       const doc = new DOMParser().parseFromString(await reply.text(), "text/html");
       const art = await load(doc.body.dataset.scene);
       if (push) history.pushState(null, "", url);
-      here = bare(url);
+      here = bare(url); held = false;
       swapping = true;
       main.classList.add("away");
       // Links are relative, so resolve them against the page they came from.
@@ -434,6 +432,9 @@
       await new Promise((r) => setTimeout(r, drift ? 900 : 450));
       document.body.dataset.scene = name;
       for (const label of document.querySelectorAll("#credit [data-of]")) label.hidden = label.dataset.of !== name;
+      if (!next) mark(main, name);
+      // The words may have moved, so keep the chosen entry in sight.
+      if (!drift) main.querySelector(".art.on")?.scrollIntoView({ block: "nearest" });
       stale = true; swapping = false;
       await trip;
     } catch (e) { console.error(e); }
@@ -441,32 +442,19 @@
     main.classList.remove("away");
     settle();
   }
-  const turn = (by, how) => {
-    const set = hangings();
-    hang(set[(set.indexOf(document.body.dataset.scene) + by + set.length) % set.length], how);
-  };
-  addEventListener("hang", (e) => hang(e.detail));
+  addEventListener("hang", (e) => { held = e.detail.chosen; if (held) hang(e.detail.name); });
   addEventListener("reflow", relayout);
-  const hold = document.getElementById("hold");
-  document.getElementById("turn").addEventListener("click", (e) => {
-    const button = e.target.closest("button");
-    if (!button) return;
-    if (button !== hold) { turn(+button.dataset.by); return; }
-    held = !held;
-    hold.classList.toggle("held", held);
-    hold.title = held ? "Let the paintings change" : "Hold this painting";
-    hold.setAttribute("aria-label", hold.title);
-    hung = performance.now();
-  });
   for (const kind of ["pointermove", "pointerdown", "keydown", "wheel", "touchmove"])
     addEventListener(kind, () => { stirred = performance.now(); }, { passive: true });
-  // They change by themselves, but never while someone is reading an entry,
-  // selecting text, working from the keyboard or moving about.
+  // They change by themselves, but never once someone has chosen one, or while
+  // they read an entry, look at a whole canvas, select text, work from the
+  // keyboard or move about.
   setInterval(() => {
     const t = performance.now();
-    if (held || busy || calm.matches || document.hidden || hangings().length < 2 || t - hung < STAY || t - stirred < STILL) return;
-    if (!looking && (main.querySelector("details[open]") || String(getSelection()) || main.querySelector(":focus-visible:not(h1)"))) return;
-    turn(1, { drift: true });
+    const set = hangings();
+    if (held || busy || looking || calm.matches || document.hidden || set.length < 2 || t - hung < STAY || t - stirred < STILL) return;
+    if (main.querySelector("details[open]:not(.art)") || String(getSelection()) || main.querySelector(":focus-visible:not(h1)")) return;
+    hang(set[(set.indexOf(document.body.dataset.scene) + 1) % set.length], { drift: true });
   }, 1000);
 
   document.addEventListener("click", (e) => {
@@ -499,14 +487,18 @@
   nav.addEventListener("focusout", () => { focus = null; redraw(); });
 
   // Step back to see the whole canvas. The arrows still walk between paintings.
+  let eye = null;
   function show(on, byKey = false) {
     looking = on;
     html.classList.toggle("looking", on);
     stale = true; redraw();
-    if (byKey) (on ? close : main.querySelector(".look")).focus({ preventScroll: true });
+    if (byKey) (on ? close : eye?.isConnected ? eye : main.querySelector(".look")).focus({ preventScroll: true });
   }
   // The eye is part of each page, so listen for it from above.
-  document.addEventListener("click", (e) => e.target.closest(".look") && show(true, !e.detail));
+  document.addEventListener("click", (e) => {
+    const hit = e.target.closest(".look");
+    if (hit) { eye = hit; show(true, !e.detail); }
+  });
   close.addEventListener("click", (e) => show(false, !e.detail));
   canvas.addEventListener("click", () => looking && show(false));
   addEventListener("keydown", (e) => e.key === "Escape" && looking && show(false, true));
