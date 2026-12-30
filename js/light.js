@@ -1,4 +1,4 @@
-// One canvas draws all three paintings. Each painting has a single point its
+// One canvas draws all the paintings. Each painting has a single point its
 // light comes from. Moving between pages carries that point across the screen
 // from where it sits in one painting to where it sits in the next.
 (() => {
@@ -19,8 +19,13 @@
     sonzondergang:      { file: "sonzondergang.jpg",      sun: [.4775, .575], at: [.5, .5],  glow: [1, .84, .46], tone: [.28, 0, .94], halo: [5, 9], mist: [1, .92, .74],  dark: true,  foot: true },
     keelmen:            { file: "keelmen.jpg",            sun: [.359, .367], at: [.36, .36],  glow: [.86, .94, 1],  tone: [.225, .6, 1], halo: [3, 5], mist: [.82, .92, 1],  dark: true,  foot: false,
                           narrow: { sun: [.885, .655], at: [.64, .655], glow: [1, .72, .46] } },
+    thanatopsis:        { file: "thanatopsis.jpg",        sun: [.123, .478], at: [.12, .48],  glow: [1, .9, .6],    tone: [.225, .6, 1], halo: [3, 5], mist: [1, .92, .74],  dark: true,  foot: false },
+    "juan-de-pareja":   { file: "juan-de-pareja.jpg",     sun: [.45, .25],   at: [.45, .36],  glow: [1, .86, .7],   tone: [.225, .6, 1], halo: [3, 5], mist: [1, .92, .74],  dark: false, foot: false },
   };
   const TRAVEL = 2000, DAWN = 1900, FADE = 900, LOOK = 1100;   // milliseconds
+  // On a page with several paintings: how long each one stays, how still the
+  // visitor must have been before it changes by itself, and how long that takes.
+  const STAY = 45000, STILL = 6000, DRIFT = 3800;
 
   const html = document.documentElement;
   const canvas = document.getElementById("light");
@@ -129,7 +134,7 @@
     float lum = dot(lin, vec3(.2126, .7152, .0722));
     // Shade by deepening the paint's own colour, the way a glaze would.
     vec3 deep = pow(lin, vec3(1.3));
-    vec3 low = deep/max(dot(deep, vec3(.2126, .7152, .0722)), .0001)*lum*.165/(lum + .13);
+    vec3 low = deep/max(dot(deep, vec3(.2126, .7152, .0722)), .0001)*lum*.14/(lum + .13);
     low = mix(lin, low, smoothstep(.02, .09, lum));
     vec3 pale = pow(mist, vec3(2.2));
     pale = mix(pale, min(lin*.82/max(lum, .02), 1.2), tone.y);
@@ -250,6 +255,8 @@
       while (walk.nextNode()) {
         const node = walk.currentNode;
         if (!node.data.trim()) continue;
+        // Closed entries and the shelves' own headings have a place but no ink.
+        if (node.parentElement.closest(".shelf > h2, details:not([open]) > .notes")) continue;
         const css = getComputedStyle(node.parentElement);
         pen.font = `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
         const rise = pen.measureText("x").fontBoundingBoxAscent;
@@ -261,12 +268,17 @@
       }
       for (const icon of root.querySelectorAll("svg")) {
         const r = icon.getBoundingClientRect();
-        if (seen(r)) disc(r.left + r.width / 2, r.top + r.height / 2, r.width * .5 + reach + 4);
+        if (r.width && seen(r)) disc(r.left + r.width / 2, r.top + r.height / 2, r.width * .5 + reach + 4);
+      }
+      for (const entry of root.querySelectorAll("summary")) {      // the small suns
+        const r = entry.getBoundingClientRect();
+        if (r.width && seen(r)) disc(r.left + 6, r.top + 20, 6 + reach);
       }
     };
     lines(main, "#f00", true);
     along("#0f0");
     lines(links, "#00f");
+    lines(document.getElementById("turn"), "#00f");
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, maskTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pad);
     for (const [k, v] of [["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"], ["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"]])
@@ -309,7 +321,7 @@
     u("blurA", quiet ? 0 : .5 * step(0, .5, t)); u("blurB", quiet ? 0 : .5 * (1 - step(.4, .95, t)));
     u("plain", quiet ? 1 : 0);
     u("front", quiet ? step(0, 1, t) : trip ? 3.6 * Math.pow(step(.1, .95, t), 1.3) : 9);
-    u("flare", quiet ? 0 : Math.sin(Math.PI * Math.pow(t, .8)));
+    u("flare", quiet ? 0 : trip.flare * Math.sin(Math.PI * Math.pow(t, .8)));
     const blend = (key) => seen(to.art)[key].map((v, i) => mix(seen(from.art)[key][i], v, t));
     u("glow", ...blend("glow")); u("mist", ...blend("mist")); u("tone", ...blend("tone"));
 
@@ -341,10 +353,10 @@
   }
   function redraw() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
 
-  function travel(to, { quiet = calm.matches, length = quiet ? FADE : TRAVEL, dawn = false, from = now } = {}) {
+  function travel(to, { quiet = calm.matches, length = quiet ? FADE : TRAVEL, dawn = false, flare = 1, from = now } = {}) {
     return new Promise((done) => {
       now ??= from;
-      trip = { from, to, quiet, length, dawn, reveal: quiet ? .4 : .66, done };
+      trip = { from, to, quiet, length, dawn, flare, reveal: quiet ? .4 : .66, done };
       redraw();
     });
   }
@@ -357,7 +369,7 @@
 
   let busy = false, next = null;
   async function visit(url, { push = false } = {}) {
-    if (busy) { next = [url, { push }]; return; }
+    if (busy) { next = () => visit(url, { push }); return; }
     busy = true;
     try {
       const reply = await fetch(url);
@@ -383,7 +395,9 @@
       main.replaceWith(fresh); main = fresh;
       document.title = doc.title;
       document.body.dataset.scene = doc.body.dataset.scene;
+      if (doc.body.dataset.art) document.body.dataset.art = doc.body.dataset.art; else delete document.body.dataset.art;
       document.getElementById("credit").replaceWith(document.adoptNode(doc.getElementById("credit")));
+      shelve(main);
       stale = true; swapping = false;
       wire();
       await trip;
@@ -393,9 +407,67 @@
       location.href = url;
       return;
     }
-    busy = false;
-    if (next) { const n = next; next = null; visit(...n); }
+    settle();
   }
+  function settle() {
+    busy = false; hung = performance.now();
+    if (next) { const go = next; next = null; go(); return; }
+    const set = hangings();
+    if (set.length > 1) load(set[(set.indexOf(document.body.dataset.scene) + 1) % set.length]).catch(() => {});
+  }
+
+  // ------------------------------------------------- several paintings, one page
+
+  // The words fade, the light crosses to the next painting, and the words come
+  // back in its ink, where it has room for them.
+  let hung = 0, stirred = 0, held = false;
+  const hangings = () => (document.body.dataset.art || "").split(" ").filter((name) => name in PAINTINGS);
+  async function hang(name, { drift = false } = {}) {
+    if (busy) { if (!drift) next = () => hang(name); return; }
+    if (!hangings().includes(name) || name === document.body.dataset.scene) return;
+    busy = true;
+    try {
+      const art = await load(name);
+      swapping = true;
+      main.classList.add("away");
+      const trip = travel({ art, zoom: now.zoom }, drift && !calm.matches ? { length: DRIFT, flare: .35 } : {});
+      await new Promise((r) => setTimeout(r, drift ? 900 : 450));
+      document.body.dataset.scene = name;
+      for (const label of document.querySelectorAll("#credit [data-of]")) label.hidden = label.dataset.of !== name;
+      stale = true; swapping = false;
+      await trip;
+    } catch (e) { console.error(e); }
+    swapping = false;
+    main.classList.remove("away");
+    settle();
+  }
+  const turn = (by, how) => {
+    const set = hangings();
+    hang(set[(set.indexOf(document.body.dataset.scene) + by + set.length) % set.length], how);
+  };
+  addEventListener("hang", (e) => hang(e.detail));
+  addEventListener("reflow", relayout);
+  const hold = document.getElementById("hold");
+  document.getElementById("turn").addEventListener("click", (e) => {
+    const button = e.target.closest("button");
+    if (!button) return;
+    if (button !== hold) { turn(+button.dataset.by); return; }
+    held = !held;
+    hold.classList.toggle("held", held);
+    hold.title = held ? "Let the paintings change" : "Hold this painting";
+    hold.setAttribute("aria-label", hold.title);
+    hung = performance.now();
+  });
+  for (const kind of ["pointermove", "pointerdown", "keydown", "wheel", "touchmove"])
+    addEventListener(kind, () => { stirred = performance.now(); }, { passive: true });
+  // They change by themselves, but never while someone is reading an entry,
+  // selecting text, working from the keyboard or moving about.
+  setInterval(() => {
+    const t = performance.now();
+    if (held || busy || calm.matches || document.hidden || hangings().length < 2 || t - hung < STAY || t - stirred < STILL) return;
+    if (!looking && (main.querySelector("details[open]") || String(getSelection()) || main.querySelector(":focus-visible:not(h1)"))) return;
+    turn(1, { drift: true });
+  }, 1000);
 
   document.addEventListener("click", (e) => {
     const a = e.target.closest("a[href]");
@@ -450,9 +522,8 @@
     const zoom = zoomOf(document);
     busy = true;
     await travel({ art, zoom }, { from: { art: night, zoom }, length: calm.matches ? FADE : DAWN, dawn: true });
-    busy = false;
-    if (next) { const n = next; next = null; visit(...n); }
+    settle();
     // Fetch the other paintings now so the first click does not wait.
-    for (const name of ["ulysses", "sonzondergang", "keelmen"]) load(name).catch(() => {});
+    for (const name of ["ulysses", "sonzondergang", "keelmen", "thanatopsis"]) load(name).catch(() => {});
   }).catch(() => { html.classList.remove("js"); main.classList.remove("away"); });
 })();

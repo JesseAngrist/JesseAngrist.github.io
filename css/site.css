@@ -69,6 +69,8 @@ nav.many a.under { font-size: .95rem; padding-inline: .4rem; }
 [data-scene="ulysses"] { --sun: #ffd873; }
 [data-scene="sonzondergang"] { --sun: #ffe45c; }
 [data-scene="keelmen"] { --sun: #fbfdff; }
+[data-scene="thanatopsis"] { --sun: #ffeaa0; }
+[data-scene="juan-de-pareja"] { --sun: #f3c39a; }
 
 main {
   position: fixed; inset: var(--bar) 0 4.5rem; overflow-y: auto;
@@ -78,9 +80,10 @@ main {
 }
 .js main.away { opacity: 0; }
 
-:is([data-scene="ulysses"], [data-scene="keelmen"]) {
+:is([data-scene="ulysses"], [data-scene="keelmen"], [data-scene="thanatopsis"]) {
   --ink: #140a05;
 }
+[data-scene="juan-de-pareja"] { --ink: var(--light); }
 /* Higher on the page, where these two skies are lightest. */
 :is([data-scene="ulysses"], [data-scene="keelmen"]) main {
   top: calc(var(--bar) - 1rem); padding-top: 1.25rem;
@@ -88,7 +91,7 @@ main {
 }
 
 article { width: min(100%, 31rem); }
-:is([data-scene="ulysses"], [data-scene="keelmen"]) article { margin-left: auto; }
+:is([data-scene="ulysses"], [data-scene="keelmen"], [data-scene="juan-de-pareja"]) article { margin-left: auto; }
 
 h1 { margin: 0 0 1rem; font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem); line-height: 1.1; text-wrap: balance; }
 p { margin: 0 0 1rem; text-wrap: pretty; }
@@ -123,8 +126,45 @@ header { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
 header h1 { margin: 0; }
 
 #links { display: flex; gap: .5rem; margin-right: -.75rem; }
-#links .icon { transition: color .6s .3s, border-color .3s; }
-:is([data-scene="ulysses"], [data-scene="keelmen"]) #links .icon { color: var(--light); }
+#links .icon, #turn .icon { transition: color .6s .3s, border-color .3s; }
+:is([data-scene="ulysses"], [data-scene="keelmen"], [data-scene="thanatopsis"], [data-scene="juan-de-pareja"]) :is(#links, #turn) .icon { color: var(--light); }
+
+/* On a page with several paintings: back, hold, on. */
+#turn { display: flex; }
+body:not([data-art]) #turn { display: none; }
+#hold .go, #hold.held .hold { display: none; }
+#hold.held .go { display: inline; }
+.looking #links { position: absolute; right: var(--gutter); }
+.looking #turn { margin-right: 2.75rem; }
+
+/* Shelves: a row of names, then one line for each thing on the shelf. */
+[data-shelves] > blockquote { margin-left: 0; font-style: normal; }
+[data-shelves] > blockquote em { font-style: italic; }
+[data-shelves] > blockquote p { margin-bottom: .5rem; }
+#shelves { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin: 1.5rem 0 .75rem; }
+#shelves button {
+  padding: .5rem 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
+  text-decoration: underline transparent 1px; text-underline-offset: .35em; transition: text-decoration-color .3s;
+}
+#shelves button:hover { text-decoration-color: currentColor; }
+#shelves [aria-pressed="true"] { font-weight: 700; text-decoration: underline 2px; }
+.shelf > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.shelf h3 { display: inline; margin: 0; font-style: normal; font-weight: 700; }
+.shelf h3 em { font-weight: 400; margin-left: .5ch; }
+.shelf :is(summary, h3.plain) { display: block; position: relative; padding: .4rem 0 .4rem 1.5rem; }
+.shelf summary { cursor: pointer; list-style: none; }
+.shelf summary::-webkit-details-marker { display: none; }
+/* A small sun beside anything that opens. It fills while open. */
+.shelf summary::before {
+  content: ""; position: absolute; left: 0; top: .9rem; width: .7rem; height: .7rem;
+  border: 1.5px solid; border-radius: 50%; transition: background .3s;
+}
+.shelf summary:hover::before, .shelf [open] > summary::before { background: var(--sun); }
+.shelf .out { padding: .25rem .5rem; font-weight: 400; text-decoration: none; }
+.notes { padding: .1rem 0 .5rem 1.5rem; }
+.notes > :last-child { margin-bottom: 0; }
+.notes blockquote { margin-left: 0; }
+
 #close { position: absolute; right: calc(var(--gutter) - .5rem); }
 #credit { margin: 0 auto 0 0; font-size: .875rem; line-height: 1.4; }
 .js #credit { opacity: 0; transition: opacity .4s; }
@@ -136,7 +176,7 @@ header h1 { margin: 0; }
 nav, #arc, main, #links { visibility: visible; transition: opacity .45s, visibility 0s; }
 .looking :is(nav, #arc, main, #links), html:not(.looking) #close { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
 #close { transition: opacity .45s; }
-html:not(.js) :is(.look, #close) { display: none; }
+html:not(.js) :is(.look, #close, #turn) { display: none; }
 html:not(.js) nav a[aria-current] { font-weight: 700; }
 
 @media (max-width: 720px) {
@@ -144,6 +184,11 @@ html:not(.js) nav a[aria-current] { font-weight: 700; }
   main { padding-top: 1.75rem; }
   :is([data-scene="ulysses"], [data-scene="keelmen"]) main { top: calc(var(--bar) - .5rem); padding-top: .75rem; --fade: .75rem; }
   #credit { font-size: .8125rem; line-height: 1.3; }
+  /* On a tall screen the words keep below his face, and scroll there. */
+  [data-scene="juan-de-pareja"] main { top: 43%; padding-top: 1rem; --fade: .75rem; }
+  .shelf h3 em { margin-left: 0; }
+  [data-art] #credit { position: absolute; inset: auto var(--gutter) 100%; }
+  #turn { margin-right: auto; margin-left: -.75rem; }
 }
 
 /* Without scripts or WebGL2 the paintings are plain backgrounds. */
@@ -151,8 +196,11 @@ html:not(.js) body { background: center / cover no-repeat fixed; }
 html:not(.js) [data-scene="ulysses"] { background-image: url("../paintings/ulysses.jpg"); background-position: 78% 50%; }
 html:not(.js) [data-scene="sonzondergang"] { background-image: url("../paintings/sonzondergang.jpg"); }
 html:not(.js) [data-scene="keelmen"] { background-image: url("../paintings/keelmen.jpg"); background-position: 36% 30%; }
+html:not(.js) [data-scene="thanatopsis"] { background-image: url("../paintings/thanatopsis.jpg"); }
+html:not(.js) [data-scene="juan-de-pareja"] { --ink: var(--dark); background-image: url("../paintings/juan-de-pareja.jpg"); background-position: 50% 20%; }
 html:not(.js) :is(nav, article, footer) { background: rgb(255 240 208 / .8); }
 html:not(.js) article { padding: 1.5rem; }
 html:not(.js) body[data-scene] #links .icon { color: var(--ink); }
 
+@media (prefers-reduced-motion: reduce) { #hold { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::after { transition-duration: .01s !important; } }

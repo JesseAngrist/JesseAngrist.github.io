@@ -12,6 +12,7 @@ Each page is one markdown file. Edit it on GitHub or on your computer, and the p
 | now | `now.md` |
 | writing | `writing.md` |
 | work | `work.md` |
+| talismans | `talismans.md` |
 
 The lines between the two `---` marks are settings. Everything under them is the page.
 
@@ -28,6 +29,19 @@ A line on what it argues, and the date.
 
 A line that starts with `##` makes a bold entry, with a link or without. Paragraphs, links, lists, quotes and images work as usual in markdown. To link to another page of the site, use `../work/`, or `work/` from the about page. If a title has a colon in it, put it in quotes.
 
+## The talismans page
+
+In `talismans.md`, each `##` line is a shelf and each `###` line is something on it. The part between the stars is the author, and anything under the line is your commentary, which opens when the title is clicked. The link and the commentary are both optional. Add as many shelves as you like.
+
+```
+## Books
+
+### [Title](https://example.com) *Author*
+Your commentary, in as many paragraphs as you like.
+```
+
+The paintings that take turns behind the page are the `paintings` line at the top of the file, in order. To let an entry bring its painting up, link it to the painting's name: `### [Juan de Pareja](#juan-de-pareja) *Diego Velázquez*`.
+
 ## Adding a page
 
 Add a markdown file, such as `reading.md`, with these settings. It appears in the top bar, and its address is `/reading/`.
@@ -35,7 +49,9 @@ Add a markdown file, such as `reading.md`, with these settings. It appears in th
 - `title`: the heading, and the name in the top bar. Add `label` for a different name in the bar.
 - `nav`: where it goes in the bar, counting from the left. `2.5` goes between 2 and 3. Leave it out to keep a page off the bar.
 - `under: about`: shows the page smaller, as part of the page to its left.
-- `painting`: `ulysses`, `sonzondergang` or `keelmen`.
+- `painting`: `ulysses`, `sonzondergang`, `keelmen`, `thanatopsis` or `juan-de-pareja`.
+- `paintings: [thanatopsis, juan-de-pareja]`: several that take turns, instead of `painting`.
+- `shelves: true`: turns `##` and `###` lines into shelves, as on the talismans page.
 - `zoom`: how close to stand to the painting, such as `1.45`.
 
 ## How it works
@@ -44,9 +60,9 @@ To run it locally, install [Jekyll](https://jekyllrb.com/docs/) and run `jekyll 
 
 **Top bar.** `js/nav.js` bends the row of pages into the path of the sun, and moves the sun along it.
 
-**Paintings.** The labels shown under them are in `_data/paintings.yml`. A new painting needs a label there, an entry in `PAINTINGS` in `js/light.js`, and a background and `--sun` colour in `css/site.css`.
+**Paintings.** The labels shown under them are in `_data/paintings.yml`. A new painting needs a label there, an entry in `PAINTINGS` in `js/light.js`, and a background and `--sun` colour in `css/site.css`. The CSS also sets which side the words sit on and whether they are dark or light (`--ink`, matching `dark` in `PAINTINGS`).
 
-**Light.** `js/light.js` draws the paintings. `PAINTINGS` at the top holds each light source (`sun`), where it should sit on screen (`at`) and its colour (`glow`). `TRAVEL` is the length of a transition in milliseconds.
+**Light.** `js/light.js` draws the paintings. `PAINTINGS` at the top holds each light source (`sun`), where it should sit on screen (`at`) and its colour (`glow`). `TRAVEL` is the length of a transition in milliseconds. `STAY` is how long each painting stays when a page has several. They do not change while an entry is open, or for visitors who ask for reduced motion.
 
 **Font.** `fonts/` holds the NoLoopK build of [Fantasque Sans Mono](https://github.com/belluzj/fantasque-sans) 1.8.0, which is stylistic set 1 built in.
 
