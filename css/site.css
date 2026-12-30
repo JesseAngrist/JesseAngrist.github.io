@@ -36,17 +36,18 @@ a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 5px; border-radius: 2px; }
 h1:focus { outline: none; }
 
-/* The pages sit along the path of the sun. js/nav.js bends the row into an arc. */
+/* The near edge of a compass. js/nav.js sets the pages around it and turns it.
+   Without scripts they are a plain row. */
 nav {
   position: fixed; z-index: 2; inset: 0 0 auto; height: var(--bar);
   padding: 0 calc(var(--gutter) - .75rem);
-  display: flex; align-items: flex-start; gap: clamp(0rem, .6vw, .75rem);
-  overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain;
+  display: flex; justify-content: space-between; overflow: auto hidden;
 }
-nav::-webkit-scrollbar { display: none; }
+nav.compass { display: block; overflow: clip visible; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+nav.held, nav.held a { cursor: grabbing; }
 nav.turns {
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 3.5rem, #000 calc(100% - 3.5rem), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 3.5rem, #000 calc(100% - 3.5rem), transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
 }
 nav a {
   flex: none; padding: .7rem .75rem .5rem; white-space: nowrap;
@@ -54,18 +55,20 @@ nav a {
   text-decoration: none; color: var(--ink);
   transition: color .6s .3s;   /* turns as the light passes */
 }
-nav a:not(.under) { margin-left: auto; }
-nav a:first-child { margin-left: 0; }
-nav a.under { font-size: clamp(1rem, .85rem + .45vw, 1.25rem); padding-inline: .5rem; }
-nav.many a { font-size: 1.125rem; padding-inline: .6rem; }
-nav.many a.under { font-size: .95rem; padding-inline: .4rem; }
+.compass a { position: absolute; left: 0; top: 0; padding: .6rem .5rem .4rem; }
+nav a.under { font-size: clamp(1rem, .85rem + .45vw, 1.25rem); }
+nav.many a { font-size: 1.125rem; }
+nav.many a.under { font-size: .95rem; }
 
-#arc { position: fixed; z-index: 1; inset: 0 0 auto; width: 100%; height: 120px; overflow: visible; pointer-events: none; color: var(--ink); }
-#arc-line, #arc-marks { fill: none; stroke: currentColor; stroke-width: 1.25; opacity: .6; }
-#arc-ring { r: 0; fill: none; stroke: currentColor; stroke-width: 1.5; transition: r .3s; }
-#arc-ring.on { r: 6px; }
-#arc-disc { r: 7.5px; fill: var(--sun); stroke: currentColor; stroke-width: 1.5; transition: fill 1.4s; }
-#arc-halo { r: 15px; fill: var(--sun); opacity: .4; transition: fill 1.4s; }
+#compass { position: fixed; z-index: 1; inset: 0 0 auto; width: 100%; height: 120px; overflow: visible; pointer-events: none; color: var(--ink); }
+#compass path { stroke-linejoin: round; }
+#rim, #rim-inner, #rim-ticks { fill: none; stroke: currentColor; stroke-width: 1.1; opacity: .6; }
+#rim-inner { opacity: .3; }
+#marks-lit, #rose .lit { fill: var(--sun); stroke: currentColor; stroke-width: .9; transition: fill 1.4s; }
+#marks-ink, #rose .ink { fill: currentColor; stroke: currentColor; stroke-width: .9; }
+#rose-heart { fill: var(--sun); stroke: currentColor; stroke-width: 1; transition: fill 1.4s; }
+#rose-halo { fill: var(--sun); opacity: .3; transition: fill 1.4s; }
+#course { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
 [data-scene="ulysses"] { --sun: #ffd873; }
 [data-scene="sonzondergang"] { --sun: #ffe45c; }
 [data-scene="keelmen"] { --sun: #fbfdff; }
@@ -167,8 +170,8 @@ header h1 { margin: 0; }
 .looking body[data-scene] { --ink: var(--light); }
 .looking #credit { opacity: 1; transition-delay: .6s; }
 .looking #light { cursor: zoom-out; }
-nav, #arc, main { visibility: visible; transition: opacity .45s, visibility 0s; }
-.looking :is(nav, #arc, main), html:not(.looking) #close { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
+nav, #compass, main { visibility: visible; transition: opacity .45s, visibility 0s; }
+.looking :is(nav, #compass, main), html:not(.looking) #close { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
 #close { transition: opacity .45s; }
 html:not(.js) :is(.look, #close) { display: none; }
 html:not(.js) nav a[aria-current] { font-weight: 700; }

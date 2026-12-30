@@ -59,7 +59,7 @@ Add a markdown file, such as `reading.md`, with these settings. It appears in th
 
 To run it locally, install [Jekyll](https://jekyllrb.com/docs/) and run `jekyll serve`. `_layouts/page.html` is the frame around every page.
 
-**Top bar.** `js/nav.js` bends the row of pages into the path of the sun, and moves the sun along it.
+**Top bar.** It is the edge of a compass. You face the page you are on, and the rest lie around the horizon in the order `nav` gives them, joined end to end. `js/nav.js` spaces them out and turns the card, which can also be dragged. `PULL` and `DAMP` set how it swings.
 
 **Paintings.** The labels shown under them are in `_data/paintings.yml`. A new painting needs a label there, an entry in `PAINTINGS` in `js/light.js`, and a background and `--sun` colour in `css/site.css`. The CSS also sets which side the words sit on and whether they are dark or light (`--ink`, matching `dark` in `PAINTINGS`).
 

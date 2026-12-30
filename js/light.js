@@ -47,7 +47,8 @@
   const FRAG = `#version 300 es
   precision highp float;
   out vec4 color;
-  uniform sampler2D texA, texB, mask;
+  uniform sampler2D texA, texB, mask, bar;
+  uniform float barHigh;
   uniform vec2 res, lightA, lightB, sunA, sunB, perPxA, perPxB, aim;
   uniform float lodA, lodB, blurA, blurB, front, flare, plain;
   uniform vec3 glow, mist, tone;
@@ -86,9 +87,9 @@
     vec2 p = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y);
     float jit = hash(p*.731);
 
-    // How strongly this pixel sits behind text: red for the page and green
-    // for the navigation, both drawn from where they really are.
-    vec3 m = texture(mask, p/res).rgb;
+    // How strongly this pixel sits behind text: first for the page, then for
+    // the top bar, both drawn from where the letters really are.
+    vec2 m = vec2(texture(mask, p/res).r, p.y < barHigh ? texture(bar, p/vec2(res.x, barHigh)).r : 0.);
     float behind = max(smoothstep(0., .5, m.r)*veil, smoothstep(0., .5, m.g))*(1. - look);
 
     vec2 dA = p - lightA, dB = p - lightB;
@@ -134,7 +135,7 @@
     float lum = dot(lin, vec3(.2126, .7152, .0722));
     // Shade by deepening the paint's own colour, the way a glaze would.
     vec3 deep = pow(lin, vec3(1.3));
-    vec3 low = deep/max(dot(deep, vec3(.2126, .7152, .0722)), .0001)*lum*.14/(lum + .13);
+    vec3 low = deep/max(dot(deep, vec3(.2126, .7152, .0722)), .0001)*lum*.13/(lum + .13);
     low = mix(lin, low, smoothstep(.02, .09, lum));
     vec3 pale = pow(mist, vec3(2.2));
     pale = mix(pale, min(lin*.82/max(lum, .02), 1.2), tone.y);
@@ -161,6 +162,7 @@
   gl.uniform1i(gl.getUniformLocation(program, "texA"), 0);
   gl.uniform1i(gl.getUniformLocation(program, "texB"), 1);
   gl.uniform1i(gl.getUniformLocation(program, "mask"), 2);
+  gl.uniform1i(gl.getUniformLocation(program, "bar"), 3);
 
   // -------------------------------------------------------------- textures
 
@@ -217,12 +219,16 @@
 
   // A picture of the words themselves, thickened and softened a little. The
   // shader uses it to adjust only the paint that touches the letters.
-  const pad = document.createElement("canvas"), pen = pad.getContext("2d");
-  const maskTex = gl.createTexture();
+  // The top bar has its own, much smaller, because it moves so often.
+  const BAR = 150;
+  const sheet = (unit) => {
+    const pad = document.createElement("canvas"), tex = gl.createTexture();
+    return { pad, pen: pad.getContext("2d"), tex, unit };
+  };
+  const pageSheet = sheet(2), barSheet = sheet(3);
   const range = document.createRange();
-  let stale = true;
-  function drawMask(W, H) {
-    stale = false;
+  let stale = true, turned = true;
+  function drawMask({ pad, pen, tex, unit }, W, H) {
     const k = .5, far = 9999, [reach, fade] = PAINTINGS[document.body.dataset.scene].halo;
     pad.width = Math.ceil(W * k); pad.height = Math.ceil(H * k);
     pen.fillStyle = "#000"; pen.fillRect(0, 0, pad.width, pad.height);
@@ -233,7 +239,7 @@
     pen.lineWidth = reach * 2; pen.lineJoin = "round";
     const port = main.getBoundingClientRect();
     const disc = (x, y, radius) => { pen.beginPath(); pen.arc(x - far, y, radius, 0, 7); pen.fill(); };
-    // The words in the top bar follow its arc, so theirs are drawn at an angle.
+    // The words in the top bar follow its curve, so theirs are drawn at an angle.
     const along = (color) => {
       pen.strokeStyle = pen.shadowColor = color;
       for (const a of nav.querySelectorAll("a")) {
@@ -241,7 +247,7 @@
         if (r.right < 0 || r.left > W) continue;
         pen.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
         const m = pen.measureText(a.textContent);
-        pen.save();
+        pen.save(); pen.globalAlpha = +a.style.opacity || (a.style.opacity === "" ? 1 : 0);
         pen.translate((r.left + r.right) / 2 - far, (r.top + r.bottom) / 2);
         pen.rotate(parseFloat(a.style.rotate) || 0);
         pen.strokeText(a.textContent, -m.width / 2, (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2);
@@ -275,9 +281,8 @@
         if (r.width && seen(r)) disc(r.left + 6, r.top + 20, 6 + reach);
       }
     };
-    lines(main, "#f00", true);
-    along("#0f0");
-    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, maskTex);
+    if (unit === 3) along("#f00"); else lines(main, "#f00", true);
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pad);
     for (const [k, v] of [["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"], ["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"]])
       gl.texParameteri(gl.TEXTURE_2D, gl["TEXTURE_" + k], gl[v]);
@@ -323,7 +328,10 @@
     const blend = (key) => seen(to.art)[key].map((v, i) => mix(seen(from.art)[key][i], v, t));
     u("glow", ...blend("glow")); u("mist", ...blend("mist")); u("tone", ...blend("tone"));
 
-    if (stale) drawMask(cssW, cssH);
+    if (stale) drawMask(pageSheet, cssW, cssH);
+    if (stale || turned) drawMask(barSheet, cssW, BAR);
+    stale = turned = false;
+    u("barHigh", BAR * ratio);
     const wantVeil = main.classList.contains("away") ? 0 : 1;
     veil += clamp(wantVeil - veil, -dt / 450, dt / 450);
     u("veil", veil * veil * (3 - 2 * veil));
@@ -444,6 +452,7 @@
   }
   addEventListener("hang", (e) => { held = e.detail.chosen; if (held) hang(e.detail.name); });
   addEventListener("reflow", relayout);
+  addEventListener("turned", () => { turned = true; redraw(); });
   for (const kind of ["pointermove", "pointerdown", "keydown", "wheel", "touchmove"])
     addEventListener(kind, () => { stirred = performance.now(); }, { passive: true });
   // They change by themselves, but never once someone has chosen one, or while
@@ -470,12 +479,12 @@
   let here = bare(location.href);
   addEventListener("popstate", () => { if (bare(location.href) !== here) visit(location.href); });
 
-  // Left and right arrows step through the pages.
+  // Left and right arrows step around the compass.
   addEventListener("keydown", (e) => {
     const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!by || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.target.closest("input, textarea, select")) return;
     const links = [...nav.querySelectorAll("a")];
-    links[links.findIndex((a) => a.hasAttribute("aria-current")) + by]?.click();
+    links.at((links.findIndex((a) => a.hasAttribute("aria-current")) + by) % links.length).click();
   });
 
   const follow = (e) => { pointer = [e.clientX, e.clientY]; focus = null; redraw(); };
@@ -483,7 +492,6 @@
   addEventListener("pointerdown", follow, { passive: true });
   html.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { pointer = null; redraw(); } });
   nav.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) { focus = e.target; redraw(); } });
-  nav.addEventListener("scroll", relayout, { passive: true });
   nav.addEventListener("focusout", () => { focus = null; redraw(); });
 
   // Step back to see the whole canvas. The arrows still walk between paintings.

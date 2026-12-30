@@ -44,3 +44,10 @@ Placeholder for your commentary on the poem.
 Placeholder for your commentary.
 
 ### [Placeholder post without commentary](https://example.com) *A blog*
+
+## Music
+
+### [Placeholder song or album](https://example.com) *A musician*
+Placeholder for your commentary.
+
+### Placeholder piece without commentary *A composer*
